@@ -1,4 +1,13 @@
 import {loadingScreen} from './loading-screen.js?v=loading-ui-20261024';
+const tabIcons = {
+  predictions:'<path d="m4 16-1 5 5-1L20 8l-4-4zM14 6l4 4"/>',
+  results:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 10c0-3 5-3 5 0 0 2-5 3-5 5h5m4-5 2-1v6"/>',
+  schema:'<path d="M3 3h5v6H3m0 6h5v6H3m5-15h6v12H8m6-6h7"/>',
+  champion:'<path d="M7 3h10v6a5 5 0 0 1-10 0zm0 2H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 3v5m-4 2h8"/>',
+  ranking:'<path d="M3 20v-8h6v8zm6 0V5h6v15zm6 0v-6h6v6z"/>',
+  pools:'<circle cx="9" cy="8" r="3"/><path d="M2 20v-2a7 7 0 0 1 14 0v2m0-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5"/>',
+  rules:'<path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1zm0 0v14"/>'
+};
 export function predictionValidationMessage(match,homeValue,awayValue){
  const values=[homeValue,awayValue];
  if(values.some(v=>String(v).trim()===''))return 'Vul beide scores in.';
@@ -132,14 +141,14 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
     if(ended&&view.tab==='predictions')view.tab='results';
     const selected=allMatches.filter(m=>!view.round||m.round_id===view.round);
     const resultMatches=selected.filter(m=>m.home_score!=null).sort((a,b)=>(Date.parse(b.actual_start||b.scheduled_start)||-Infinity)-(Date.parse(a.actual_start||a.scheduled_start)||-Infinity));
-    const predictionMatches=[...selected].sort((a,b)=>(Date.parse(a.scheduled_start)||Infinity)-(Date.parse(b.scheduled_start)||Infinity));
+    const predictionMatches=[...allMatches].sort((a,b)=>(Date.parse(a.scheduled_start)||Infinity)-(Date.parse(b.scheduled_start)||Infinity));
     const days=[...new Set(predictionMatches.map(m=>localDay(m.scheduled_start)))];
     const defaultDay=()=>days.find(d=>d!=='NNB'&&d>=localDay(new Date()))||days.filter(d=>d!=='NNB').at(-1)||days[0];
     if(!days.includes(view.day))view.day=defaultDay();
     const visiblePredictions=()=>predictionMatches.filter(m=>localDay(m.scheduled_start)===view.day);
     let activeMatches=view.tab==='results'?resultMatches:visiblePredictions();
     page=Math.max(0,Math.min(page,Math.ceil(activeMatches.length/size)-1));
-    const list=selected;
+    const list=allMatches;
     const shownResults=resultMatches;
     const predictions=joined && list.length ? await ctx.supabase.from('match_predictions')
       .select('match_id,home_score,away_score').eq('user_id',ctx.userId).in('match_id',list.map(m=>m.id)) : {data:[]};
@@ -157,7 +166,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
       ${joined ? `<div class="participation-line">Punten uit afgeronde wedstrijden: ${esc(total)}.</div>` :
       `<div class="panel stack"><p>Neem deel om je voorspellingen centraal op te slaan.</p>
         ${['published','active'].includes(t.status) ? '<button class="btn" id="online-join">Deelnemen aan dit toernooi</button>' : '<p>Dit toernooi staat niet meer open voor nieuwe deelnemers.</p>'}</div>`}
-      <nav class="detail-tabs" aria-label="Toernooionderdelen">${[['predictions','Voorspellingen'],['results','Uitslagen'],['schema','Schema'],['champion','Toernooiwinnaar'],['ranking','Klassement'],['pools','Poules'],['rules','Spelregels']].filter(([id])=>!ended||id!=='predictions').map(([id,label])=>`<button type="button" data-detail-tab="${id}">${label}</button>`).join('')}</nav><div data-inline-champion hidden></div><div data-round-controls class="match-controls"><h2 data-list-title>Wedstrijden</h2><select id="online-round" aria-label="Ronde"><option value="">Alle rondes</option>${(rounds.data||[]).map(r=>`<option value="${esc(r.id)}" ${view.round===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></div><section data-detail-panel="predictions">
+      <nav class="detail-tabs tournament-tabs" aria-label="Toernooionderdelen">${[['predictions','Voorspellingen'],['results','Uitslagen'],['schema','Schema'],['champion','Toernooiwinnaar'],['ranking','Klassement'],['pools','Poules'],['rules','Spelregels']].filter(([id])=>!ended||id!=='predictions').map(([id,label])=>`<button type="button" data-detail-tab="${id}" aria-label="${label}" title="${label}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${tabIcons[id]}</svg><span>${label}</span></button>`).join('')}</nav><div data-inline-champion hidden></div><div data-round-controls hidden class="match-controls"><h2>Uitslagen</h2><select id="online-round" aria-label="Ronde"><option value="">Alle rondes</option>${(rounds.data||[]).map(r=>`<option value="${esc(r.id)}" ${view.round===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></div><section data-detail-panel="predictions">
       <nav class="prediction-days" aria-label="Speeldagen" data-days></nav><div class="grid online-matches">${predictionMatches.map(m=>{
         const p=myPredictions.get(m.id),earned=myPoints.get(m.id);
         const allowed=joined && open(m,t),closed=!open(m,t),outcome=predictionOutcome(m,p);
@@ -170,7 +179,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
             </div><p role="status" data-prediction-message></p><button type="button" class="btn secondary" data-retry-prediction hidden>Opnieuw proberen</button></form>` : ''}
           <div class="closed-score-summary" data-score-summary ${closed?'':'hidden'}><span class="prediction-chip score-tone score-tone-${outcome.state}" data-saved-score><span class="sr-only">Jouw voorspelling: </span><span data-saved-value>${p?p.home_score+' - '+p.away_score:'—'}</span></span><span class="match-points">${earned?.earned_points??'—'} pt</span></div>
         </article>`;
-      }).join('') || ''}</div><p data-empty-predictions>Geen wedstrijden in deze ronde.</p>
+      }).join('') || ''}</div><p data-empty-predictions>Geen wedstrijden op deze speeldag.</p>
       <div class="row"><button class="btn secondary" id="online-previous" ${page===0?'disabled':''}>Vorige</button>
         <span>Pagina ${page+1}</span><button class="btn secondary" id="online-next" ${(page+1)*size >= activeMatches.length?'disabled':''}>Volgende</button></div></section><section data-detail-panel="results"><div class="results-wrap"><table class="results-table"><thead><tr><th>Ronde / wedstrijd</th><th><span class="results-full-label">Jouw voorspelling</span><span class="results-short-label">Jij</span></th><th class="result-column">Uitslag</th><th><abbr title="Punten">Pt</abbr></th></tr></thead><tbody>${shownResults.map(m=>{const p=myPredictions.get(m.id);return `<tr><td>${esc(roundNames.get(m.round_id)||'—')}${m.scheduled_start?' · '+esc(resultDate(m.scheduled_start)):''}<br>${esc(m.home_name)} – ${esc(m.away_name)}</td><td>${p?`<span class="score-tone score-tone-${predictionOutcome(m,p).state}">${p.home_score} - ${p.away_score}</span>`:'—'}</td><td class="result-column">${m.home_score} - ${m.away_score}</td><td>${myPoints.get(m.id)?.earned_points??'—'}</td></tr>`;}).join('')||'<tr><td colspan="4">Nog geen uitslagen in deze ronde.</td></tr>'}</tbody></table></div></section><section data-detail-panel="pools"><h2>Mijn poules</h2><div id="private-pools" class="stack" role="region" aria-label="Privépoules"></div></section><section data-detail-panel="schema"></section><section data-detail-panel="champion"></section><section data-detail-panel="ranking"><h2>Klassement</h2><div data-ranking></div></section>`;
     const championTab=target.querySelector('[data-detail-panel="champion"]');
@@ -232,7 +241,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
     async function showTab(tab){
       if(ended&&tab==='predictions')tab='results';
       if(view.tab!==tab&&['predictions','results'].includes(tab))page=0;updatePage(tab);
-      view.tab=tab;target.querySelectorAll('[data-detail-panel]').forEach(p=>p.hidden=p.dataset.detailPanel!==tab);target.querySelectorAll('[data-detail-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.detailTab===tab)));target.querySelector('[data-round-controls]').hidden=!['predictions','results'].includes(tab);target.querySelector('[data-list-title]').textContent=tab==='results'?'Uitslagen':'Wedstrijden';pager.hidden=!['predictions','results'].includes(tab)||activeMatches.length<=size;
+      view.tab=tab;target.querySelectorAll('[data-detail-panel]').forEach(p=>p.hidden=p.dataset.detailPanel!==tab);target.querySelectorAll('[data-detail-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.detailTab===tab)));target.querySelector('[data-round-controls]').hidden=tab!=='results';pager.hidden=!['predictions','results'].includes(tab)||activeMatches.length<=size;
       if(tab==='predictions')revealDay();
       placeChampion();
       if(tab==='pools'&&!poolsLoaded){poolsLoaded=true;ctx.onPools?.(target.querySelector('#private-pools'),joined);}

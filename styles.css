@@ -468,3 +468,13 @@ body[data-seasonal-theme="christmas"] .tournament-tile::after{
 .prediction-days button{flex:0 0 auto;min-width:3.4rem;min-height:44px;display:grid;align-content:center;gap:.12rem;padding:.3rem .6rem;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:var(--muted);font:inherit;font-size:.8rem;font-weight:600;cursor:pointer}
 .prediction-days button[aria-pressed=true]{color:var(--accent);border-bottom-color:currentColor}
 .prediction-days[hidden]{display:none}
+
+.tournament-detail .tournament-tabs{flex-wrap:nowrap}
+.tournament-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.tournament-tabs svg{flex:none}
+@media(max-width:900px){
+ .tournament-detail .tournament-tabs{gap:2px}
+ .tournament-detail .tournament-tabs button{flex:1 1 0;min-width:0;min-height:44px;padding:3px 2px;flex-direction:column;gap:2px;font-size:11px;line-height:1.15}
+ .tournament-detail .tournament-tabs button[aria-pressed=true]{flex:1 0 auto;padding-inline:5px}
+ .tournament-tabs button:not([aria-pressed=true]) span{display:none}
+}
