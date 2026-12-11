@@ -20,7 +20,11 @@ const date = value => value && Number.isFinite(Date.parse(value))
   ? new Intl.DateTimeFormat('nl-NL',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)) : 'NNB';
 const resultDate=value=>value&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat('nl-NL',{day:'numeric',month:'short',year:'numeric'}).format(new Date(value)):'';
 const dateRange=(start,end)=>{const fmt=v=>v&&Number.isFinite(Date.parse(v))?new Intl.DateTimeFormat('nl-NL',{dateStyle:'medium'}).format(new Date(v)):'';const a=fmt(start),b=fmt(end);return a&&b?(a===b?a:a+' – '+b):a||'Datums volgen';};
-const localDay=value=>{const d=new Date(value);return Number.isFinite(d.getTime())?`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`:'';};
+const localDay=value=>{
+  const d=new Date(value);
+  return value&&Number.isFinite(d.getTime())?[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'):'NNB';
+};
+const weekday=new Intl.DateTimeFormat('nl-NL',{weekday:'short'});
 const current = (target,ctx) => target.isConnected && !ctx.signal.aborted && ctx.isCurrent();
 const open = (m,t) => ['published','active'].includes(t.status) && m.predictions_enabled === true &&
   m.needs_review === false && m.round_id != null &&
@@ -128,13 +132,14 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
     if(ended&&view.tab==='predictions')view.tab='results';
     const selected=allMatches.filter(m=>!view.round||m.round_id===view.round);
     const resultMatches=selected.filter(m=>m.home_score!=null).sort((a,b)=>(Date.parse(b.actual_start||b.scheduled_start)||-Infinity)-(Date.parse(a.actual_start||a.scheduled_start)||-Infinity));
-    const notStarted=m=>m.status==='scheduled'&&m.actual_start==null&&m.home_score==null&&m.away_score==null&&(m.scheduled_start==null||Date.parse(m.scheduled_start)>Date.now());
-    const predictionOrder=()=>[...selected].sort((a,b)=>Number(notStarted(b))-Number(notStarted(a)));
-    const visiblePredictions=()=>predictionOrder().filter(m=>localDay(m.scheduled_start)===localDay(new Date())||open(m,t));
+    const predictionMatches=[...selected].sort((a,b)=>(Date.parse(a.scheduled_start)||Infinity)-(Date.parse(b.scheduled_start)||Infinity));
+    const days=[...new Set(predictionMatches.map(m=>localDay(m.scheduled_start)))];
+    const defaultDay=()=>days.find(d=>d!=='NNB'&&d>=localDay(new Date()))||days.filter(d=>d!=='NNB').at(-1)||days[0];
+    if(!days.includes(view.day))view.day=defaultDay();
+    const visiblePredictions=()=>predictionMatches.filter(m=>localDay(m.scheduled_start)===view.day);
     let activeMatches=view.tab==='results'?resultMatches:visiblePredictions();
     page=Math.max(0,Math.min(page,Math.ceil(activeMatches.length/size)-1));
     const list=selected;
-    const predictionMatches=predictionOrder();
     const shownResults=resultMatches;
     const predictions=joined && list.length ? await ctx.supabase.from('match_predictions')
       .select('match_id,home_score,away_score').eq('user_id',ctx.userId).in('match_id',list.map(m=>m.id)) : {data:[]};
@@ -153,7 +158,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
       `<div class="panel stack"><p>Neem deel om je voorspellingen centraal op te slaan.</p>
         ${['published','active'].includes(t.status) ? '<button class="btn" id="online-join">Deelnemen aan dit toernooi</button>' : '<p>Dit toernooi staat niet meer open voor nieuwe deelnemers.</p>'}</div>`}
       <nav class="detail-tabs" aria-label="Toernooionderdelen">${[['predictions','Voorspellingen'],['results','Uitslagen'],['schema','Schema'],['champion','Toernooiwinnaar'],['ranking','Klassement'],['pools','Poules'],['rules','Spelregels']].filter(([id])=>!ended||id!=='predictions').map(([id,label])=>`<button type="button" data-detail-tab="${id}">${label}</button>`).join('')}</nav><div data-inline-champion hidden></div><div data-round-controls class="match-controls"><h2 data-list-title>Wedstrijden</h2><select id="online-round" aria-label="Ronde"><option value="">Alle rondes</option>${(rounds.data||[]).map(r=>`<option value="${esc(r.id)}" ${view.round===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></div><section data-detail-panel="predictions">
-      <div class="grid online-matches">${predictionMatches.map(m=>{
+      <nav class="prediction-days" aria-label="Speeldagen" data-days></nav><div class="grid online-matches">${predictionMatches.map(m=>{
         const p=myPredictions.get(m.id),earned=myPoints.get(m.id);
         const allowed=joined && open(m,t),closed=!open(m,t),outcome=predictionOutcome(m,p);
         return `<article class="panel compact-match ${closed?'prediction-'+outcome.state+' match-comparable':'prediction-open'}" data-online-match="${esc(m.id)}">
@@ -165,7 +170,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
             </div><p role="status" data-prediction-message></p><button type="button" class="btn secondary" data-retry-prediction hidden>Opnieuw proberen</button></form>` : ''}
           <div class="closed-score-summary" data-score-summary ${closed?'':'hidden'}><span class="prediction-chip score-tone score-tone-${outcome.state}" data-saved-score><span class="sr-only">Jouw voorspelling: </span><span data-saved-value>${p?p.home_score+' - '+p.away_score:'—'}</span></span><span class="match-points">${earned?.earned_points??'—'} pt</span></div>
         </article>`;
-      }).join('') || ''}</div><p data-empty-predictions>Geen wedstrijden vandaag of open om te voorspellen in deze ronde.</p>
+      }).join('') || ''}</div><p data-empty-predictions>Geen wedstrijden in deze ronde.</p>
       <div class="row"><button class="btn secondary" id="online-previous" ${page===0?'disabled':''}>Vorige</button>
         <span>Pagina ${page+1}</span><button class="btn secondary" id="online-next" ${(page+1)*size >= activeMatches.length?'disabled':''}>Volgende</button></div></section><section data-detail-panel="results"><div class="results-wrap"><table class="results-table"><thead><tr><th>Ronde / wedstrijd</th><th><span class="results-full-label">Jouw voorspelling</span><span class="results-short-label">Jij</span></th><th class="result-column">Uitslag</th><th><abbr title="Punten">Pt</abbr></th></tr></thead><tbody>${shownResults.map(m=>{const p=myPredictions.get(m.id);return `<tr><td>${esc(roundNames.get(m.round_id)||'—')}${m.scheduled_start?' · '+esc(resultDate(m.scheduled_start)):''}<br>${esc(m.home_name)} – ${esc(m.away_name)}</td><td>${p?`<span class="score-tone score-tone-${predictionOutcome(m,p).state}">${p.home_score} - ${p.away_score}</span>`:'—'}</td><td class="result-column">${m.home_score} - ${m.away_score}</td><td>${myPoints.get(m.id)?.earned_points??'—'}</td></tr>`;}).join('')||'<tr><td colspan="4">Nog geen uitslagen in deze ronde.</td></tr>'}</tbody></table></div></section><section data-detail-panel="pools"><h2>Mijn poules</h2><div id="private-pools" class="stack" role="region" aria-label="Privépoules"></div></section><section data-detail-panel="schema"></section><section data-detail-panel="champion"></section><section data-detail-panel="ranking"><h2>Klassement</h2><div data-ranking></div></section>`;
     const championTab=target.querySelector('[data-detail-panel="champion"]');
@@ -193,8 +198,6 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
     const pager=target.querySelector('#online-next').closest('.row');pager.dataset.pagination='';target.append(pager);
     function updatePage(tab=view.tab){
       activeMatches=tab==='results'?resultMatches:visiblePredictions();
-      const grid=target.querySelector('.online-matches'),cards=new Map([...grid.children].map(card=>[card.dataset.onlineMatch,card]));
-      predictionOrder().forEach((m,i)=>{const card=cards.get(m.id);if(card&&grid.children[i]!==card)grid.insertBefore(card,grid.children[i]||null);});
       page=Math.max(0,Math.min(page,Math.ceil(activeMatches.length/size)-1));
       const visibleIds=new Set(activeMatches.slice(page*size,(page+1)*size).map(m=>m.id));
       target.querySelectorAll('[data-online-match]').forEach(card=>card.hidden=!visibleIds.has(card.dataset.onlineMatch));
@@ -204,11 +207,33 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
       target.querySelector('#online-previous').disabled=page===0;target.querySelector('#online-next').disabled=(page+1)*size>=activeMatches.length;
       pager.querySelector('span').textContent='Pagina '+(page+1);
     }
+    const dayBar=target.querySelector('[data-days]');
+    function renderDays(){
+      const today=localDay(new Date());
+      dayBar.hidden=!days.length;
+      dayBar.innerHTML=days.map(d=>{
+        const unknown=d==='NNB',dateLabel=unknown?'':d.slice(8)+'-'+d.slice(5,7);
+        const label=unknown?'NNB':d===today?'VANDAAG':weekday.format(new Date(d+'T12:00:00')).replace('.','').toUpperCase();
+        return `<button type="button" data-day="${d}" aria-pressed="${d===view.day}" aria-label="${unknown?'Datum nog niet bekend':label+' '+dateLabel}"><span>${label}</span><span>${dateLabel}</span></button>`;
+      }).join('');
+    }
+    function revealDay(){
+      const btn=dayBar.querySelector('[aria-pressed="true"]');
+      if(btn)dayBar.scrollLeft+=btn.getBoundingClientRect().left-dayBar.getBoundingClientRect().left-(dayBar.clientWidth-btn.offsetWidth)/2;
+    }
+    renderDays();
+    dayBar.onclick=e=>{
+      const btn=e.target.closest('[data-day]');if(!btn)return;
+      view.day=btn.dataset.day;page=0;
+      dayBar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+      updatePage();revealDay();
+    };
     let rankingLoaded=false,poolsLoaded=false;
     async function showTab(tab){
       if(ended&&tab==='predictions')tab='results';
       if(view.tab!==tab&&['predictions','results'].includes(tab))page=0;updatePage(tab);
       view.tab=tab;target.querySelectorAll('[data-detail-panel]').forEach(p=>p.hidden=p.dataset.detailPanel!==tab);target.querySelectorAll('[data-detail-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.detailTab===tab)));target.querySelector('[data-round-controls]').hidden=!['predictions','results'].includes(tab);target.querySelector('[data-list-title]').textContent=tab==='results'?'Uitslagen':'Wedstrijden';pager.hidden=!['predictions','results'].includes(tab)||activeMatches.length<=size;
+      if(tab==='predictions')revealDay();
       placeChampion();
       if(tab==='pools'&&!poolsLoaded){poolsLoaded=true;ctx.onPools?.(target.querySelector('#private-pools'),joined);}
       if(tab==='ranking'&&!rankingLoaded){rankingLoaded=true;loadTournamentRankings(target.querySelector('[data-ranking]'),ctx,t.id);}
@@ -222,7 +247,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
     },{signal:ctx.signal});
     showTab(view.tab);
     let dayTimer;
-    const watchDay=()=>{const midnight=new Date();midnight.setHours(24,0,0,0);dayTimer=setTimeout(()=>{if(current(target,ctx)){updatePage();watchDay();}},Math.max(100,midnight.getTime()-Date.now()+50));};
+    const watchDay=()=>{const midnight=new Date();midnight.setHours(24,0,0,0);dayTimer=setTimeout(()=>{if(current(target,ctx)){renderDays();updatePage();watchDay();}},Math.max(100,midnight.getTime()-Date.now()+50));};
     watchDay();ctx.signal.addEventListener('abort',()=>clearTimeout(dayTimer),{once:true});
     target.querySelector('#online-round').onchange=async e=>{const round=e.target.value;await Promise.all(pendingSaves.map(save=>save()));if(!current(target,ctx))return;if(discard()){view.round=round;loadTournamentDetail(host,ctx,0,'',view);}else e.target.value=view.round;};
     target.querySelector('#online-previous').onclick=()=>{page--;updatePage();};
