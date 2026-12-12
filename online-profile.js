@@ -7,7 +7,7 @@ export async function loadOnlineProfile(target,ctx){
   target.innerHTML=loadingScreen();
   try {
     target.classList.add('account-settings');
-    const profile=await ctx.supabase.from('profiles').select('username,display_name,theme').eq('id',ctx.userId).single();
+    const profile=await ctx.supabase.from('profiles').select('username,display_name,theme,open_running_tournament').eq('id',ctx.userId).single();
     if(!active(target,ctx))return;
     if(profile.error||!profile.data)throw new Error(profile.error?.message||'Eigen profiel niet gevonden.');
     const p=ctx.onLoaded(profile.data)||profile.data;
@@ -19,12 +19,14 @@ export async function loadOnlineProfile(target,ctx){
         <div class="field"><label for="account-theme">Thema</label><select id="account-theme">
           ${[['system','Systeeminstelling'],['light','Licht'],['dark','Donker']].map(([v,label])=>`<option value="${v}" ${p.theme===v?'selected':''}>${label}</option>`).join('')}</select></div>
 
+        <label style="display:flex;align-items:center;gap:.5rem"><input style="width:auto" type="checkbox" id="account-start-running" ${p.open_running_tournament?'checked':''}>Open app op lopend toernooi</label>
         <p role="status" id="account-profile-message"></p><button class="btn">Account opslaan</button>
       </form><section class="panel stack" data-push-settings aria-label="Telefoonmeldingen"></section>`;
     import('./push-notifications.js?v=push-times-20261017').then(({loadPushSettings})=>{const host=target.querySelector('[data-push-settings]');if(host&&active(target,ctx))loadPushSettings(host,ctx.supabase);}).catch(()=>{const host=target.querySelector('[data-push-settings]');if(host)host.textContent='Telefoonmeldingen laden mislukt.';});
     const form=target.querySelector('[data-profile-form]'),name=form.querySelector('input'),theme=form.querySelector('select');
+    const start=form.querySelector('#account-start-running');let savedStart=start.checked;
     let savedTheme=p.theme||'system',savedName=name.value;
-    const dirty=()=>{form.dataset.dirty=String(name.value!==savedName||theme.value!==savedTheme);};
+    const dirty=()=>{form.dataset.dirty=String(name.value!==savedName||theme.value!==savedTheme||start.checked!==savedStart);};
     form.oninput=dirty;form.onchange=dirty;
     window.addEventListener('beforeunload',event=>{
       if(active(target,ctx)&&form.dataset.dirty==='true'){event.preventDefault();event.returnValue='';}
@@ -44,10 +46,10 @@ export async function loadOnlineProfile(target,ctx){
       if(!name.value.trim()){message.textContent='Vul een weergavenaam in.';return;}
       const controls=[...form.querySelectorAll('input,select,button')];controls.forEach(c=>c.disabled=true);message.textContent='Opslaan...';
       try {
-        const data=await ctx.save({p_display_name:name.value.trim(),p_theme:theme.value});
+        const data=await ctx.save({p_display_name:name.value.trim(),p_theme:theme.value,p_open_running:start.checked});
         if(!active(target,ctx))return;
         name.value=data.display_name;name.defaultValue=data.display_name;savedName=data.display_name;
-        theme.value=data.theme;savedTheme=data.theme;dirty();message.textContent='Account opgeslagen in Predict.';
+        theme.value=data.theme;savedTheme=data.theme;savedStart=start.checked=data.open_running_tournament;dirty();message.textContent='Account opgeslagen in Predict.';
       } catch(error){if(active(target,ctx))message.textContent='Opslaan mislukt: '+error.message;}
       finally{if(active(target,ctx))controls.forEach(c=>c.disabled=false);}
     };

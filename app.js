@@ -8,7 +8,7 @@ import {validAccent,accentPalette,applyAccent} from './branding.js?v=header-2026
 import { createClient } from
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import {loadTournamentCatalog,loadTournamentDetail} from './online-tournaments.js?v=tournament-tabs-dec12';
-import {loadOnlineProfile} from './online-profile.js?v=loading-ui-20261024';
+import {loadOnlineProfile} from './online-profile.js?v=start-on-tournament';
 
 // Centrally configured branding; no user data is stored in the public response.
 let brandAccent=null,appearanceRevision=0,appearanceController=null;
@@ -169,7 +169,7 @@ function persistProfile(changes){
   const userId=currentUser?.id;
   const request=profileWriteQueue.catch(()=>{}).then(async()=>{
     if(!userId||currentUser?.id!==userId)throw new Error('Je bent niet meer ingelogd met dit account.');
-    const {data,error}=await supabase.rpc('update_my_profile',changes);
+    const {data,error}=await supabase.rpc('p_open_running' in changes?'save_my_account_settings':'update_my_profile',changes);
     if(error)throw new Error(error.message);
     if(currentUser?.id!==userId)throw new Error('Het actieve account is gewijzigd.');
     profileRevision++;applyAccountProfile(data);return data;
@@ -270,6 +270,15 @@ render = function () {
   renderDemo();
 };
 
+function pickRunningTournament(tournaments=[],now=Date.now()){
+  const running=tournaments.filter(t=>['active','published'].includes(t.status)
+    && (t.starts_at?Date.parse(t.starts_at)<=now:t.status==='active')
+    && (!t.ends_at||Date.parse(t.ends_at)>now));
+  running.sort((a,b)=>Number(!!b.joined)-Number(!!a.joined)
+    ||(Date.parse(b.starts_at)||0)-(Date.parse(a.starts_at)||0)||a.id.localeCompare(b.id));
+  return running[0]?.id||null;
+}
+
 async function loadCurrentUser() {
   const { data, error } = await supabase.auth.getUser();
 
@@ -285,7 +294,7 @@ async function loadCurrentUser() {
   const { data: profile, error: profileError } =
     await supabase
       .from('profiles')
-      .select('username, display_name, theme')
+      .select('username, display_name, theme, open_running_tournament')
       .eq('id', currentUser.id)
       .single();
 
@@ -312,7 +321,12 @@ async function loadCurrentUser() {
   applyAccountProfile(profile);
 
   currentRole = role.role;
-
+  if(profile.open_running_tournament && !location.search && !location.hash){
+    try{
+      const {data:catalog,error}=await supabase.rpc('get_active_tournament_catalog');
+      if(!error)onlineTournamentId=pickRunningTournament(catalog?.tournaments);
+    }catch{onlineTournamentId=null;}
+  }
   render();
 }
 
