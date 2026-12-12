@@ -357,6 +357,7 @@ async function loadTournamentRankings(host,ctx,tournamentId){
 
 
 function bindDaySwipe(grid,changeDay){
+  const minSwipe=28, horizontalBias=1.1;
   let start=null,blockClick=false;
   grid.addEventListener('pointerdown',e=>{
     blockClick=false;
@@ -367,14 +368,14 @@ function bindDaySwipe(grid,changeDay){
   grid.addEventListener('pointermove',e=>{
     if(!start||e.pointerId!==start.id)return;
     const dx=Math.abs(e.clientX-start.x),dy=Math.abs(e.clientY-start.y);
-    if(dy>12&&dy>dx){start=null;return;}
-    if(dx>12&&dx>1.5*dy&&!grid.hasPointerCapture(e.pointerId))grid.setPointerCapture(e.pointerId);
+    if(dy>20&&dy>1.5*dx){start=null;return;}
+    if(dx>10&&dx>horizontalBias*dy&&!grid.hasPointerCapture(e.pointerId))grid.setPointerCapture(e.pointerId);
   });
   grid.addEventListener('pointerup',e=>{
     if(!start||e.pointerId!==start.id)return;
     const dx=e.clientX-start.x,dy=e.clientY-start.y;
     start=null;
-    if(Math.abs(dx)<45||Math.abs(dx)<1.5*Math.abs(dy))return;
+    if(Math.abs(dx)<minSwipe||Math.abs(dx)<horizontalBias*Math.abs(dy))return;
     blockClick=true;changeDay(dx<0?1:-1);
   });
   grid.addEventListener('pointercancel',()=>{start=null;});
