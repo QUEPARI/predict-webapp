@@ -475,6 +475,12 @@ body[data-seasonal-theme="christmas"] .tournament-tile::after{
 @media(max-width:900px){
  .tournament-detail .tournament-tabs{gap:5px}
  .tournament-detail .tournament-tabs button{flex:1 1 0;min-width:0;min-height:44px;padding:3px 2px;flex-direction:column;gap:2px;font-size:11px;line-height:1.15}
- .tournament-detail .tournament-tabs button[aria-pressed=true]{flex:1 0 auto;padding-inline:5px}
+ .tournament-detail .tournament-tabs button[aria-pressed=true]{flex:0 0 7em;padding-inline:3px}
  .tournament-tabs button:not([aria-pressed=true]) span{display:none}
 }
+
+.online-matches{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;row-gap:8px}
+.online-matches input{user-select:text;-webkit-user-select:text}
+.online-matches .compact-match{padding:8px 10px!important;gap:4px}
+.online-matches .match-heading{flex-direction:row;flex-wrap:wrap;gap:0 .3em}
+.online-matches .match-contest{min-height:2.5em}

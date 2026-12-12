@@ -33,6 +33,7 @@ const localDay=value=>{
   const d=new Date(value);
   return value&&Number.isFinite(d.getTime())?[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'):'NNB';
 };
+const matchTime=new Intl.DateTimeFormat('nl-NL',{hour:'2-digit',minute:'2-digit'});
 const weekday=new Intl.DateTimeFormat('nl-NL',{weekday:'short'});
 const current = (target,ctx) => target.isConnected && !ctx.signal.aborted && ctx.isCurrent();
 const open = (m,t) => ['published','active'].includes(t.status) && m.predictions_enabled === true &&
@@ -166,12 +167,12 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
       ${joined ? `<div class="participation-line">Punten uit afgeronde wedstrijden: ${esc(total)}.</div>` :
       `<div class="panel stack"><p>Neem deel om je voorspellingen centraal op te slaan.</p>
         ${['published','active'].includes(t.status) ? '<button class="btn" id="online-join">Deelnemen aan dit toernooi</button>' : '<p>Dit toernooi staat niet meer open voor nieuwe deelnemers.</p>'}</div>`}
-      <nav class="detail-tabs tournament-tabs" aria-label="Toernooionderdelen">${[['predictions','Voorspellingen'],['results','Uitslagen'],['schema','Schema'],['champion','Toernooiwinnaar'],['ranking','Klassement'],['pools','Poules'],['rules','Spelregels']].filter(([id])=>!ended||id!=='predictions').map(([id,label])=>`<button type="button" data-detail-tab="${id}" aria-label="${label}" title="${label}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${tabIcons[id]}</svg><span>${label}</span></button>`).join('')}</nav><div data-inline-champion hidden></div><div data-round-controls hidden class="match-controls"><h2>Uitslagen</h2><select id="online-round" aria-label="Ronde"><option value="">Alle rondes</option>${(rounds.data||[]).map(r=>`<option value="${esc(r.id)}" ${view.round===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></div><section data-detail-panel="predictions">
+      <nav class="detail-tabs tournament-tabs" aria-label="Toernooionderdelen">${[['predictions','Voorspel'],['results','Uitslagen'],['schema','Schema'],['champion','Kampioen'],['ranking','Klassement'],['pools','Poules'],['rules','Spelregels']].filter(([id])=>!ended||id!=='predictions').map(([id,label])=>`<button type="button" data-detail-tab="${id}" aria-label="${label}" title="${label}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${tabIcons[id]}</svg><span>${label}</span></button>`).join('')}</nav><div data-inline-champion hidden></div><div data-round-controls hidden class="match-controls"><h2>Uitslagen</h2><select id="online-round" aria-label="Ronde"><option value="">Alle rondes</option>${(rounds.data||[]).map(r=>`<option value="${esc(r.id)}" ${view.round===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></div><section data-detail-panel="predictions">
       <nav class="prediction-days" aria-label="Speeldagen" data-days></nav><div class="grid online-matches">${predictionMatches.map(m=>{
         const p=myPredictions.get(m.id),earned=myPoints.get(m.id);
         const allowed=joined && open(m,t),closed=!open(m,t),outcome=predictionOutcome(m,p);
         return `<article class="panel compact-match ${closed?'prediction-'+outcome.state+' match-comparable':'prediction-open'}" data-online-match="${esc(m.id)}">
-          <div class="match-heading"><small class="muted">${esc(roundNames.get(m.round_id)||'Ronde onbekend')}${m.score_unit!=='goals'&&Number.isInteger(m.first_to)?' – First to '+m.first_to:''}</small><div class="match-meta"><span class="pill ${allowed?'is-open':'is-closed'}" data-open-state hidden></span><small>${esc(date(m.scheduled_start))}</small></div></div>
+          <div class="match-heading"><small class="muted">${esc(roundNames.get(m.round_id)||'Ronde onbekend')}${m.score_unit!=='goals'&&Number.isInteger(m.first_to)?' · First to '+m.first_to:''}</small><div class="match-meta"><span class="pill ${allowed?'is-open':'is-closed'}" data-open-state hidden></span><small>· ${localDay(m.scheduled_start)==='NNB'?'NNB':matchTime.format(new Date(m.scheduled_start))}</small></div></div>
           <div class="match-contest"><strong>${esc(m.home_name).replace(' ','<br>')}</strong><span class="match-final-score" aria-label="Uitslag">${m.home_score!=null?m.home_score+' - '+m.away_score:'–'}</span><strong>${esc(m.away_name).replace(' ','<br>')}</strong></div>
           ${joined ? `<form class="prediction-inline prediction-autosave" data-online-predict="${esc(m.id)}" ${closed?'hidden':''}><div class="two">
             <div class="field"><label class="sr-only" for="online-home-${esc(m.id)}">${esc(m.home_name)}</label><input id="online-home-${esc(m.id)}" aria-label="Score ${esc(m.home_name)}" class="score-tone score-tone-open" name="home" inputmode="numeric" type="number" min="0" max="99" step="1" required value="${esc(p?.home_score ?? '')}" ${allowed?'':'disabled'}></div>
@@ -231,12 +232,16 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
       if(btn)dayBar.scrollLeft+=btn.getBoundingClientRect().left-dayBar.getBoundingClientRect().left-(dayBar.clientWidth-btn.offsetWidth)/2;
     }
     renderDays();
-    dayBar.onclick=e=>{
-      const btn=e.target.closest('[data-day]');if(!btn)return;
-      view.day=btn.dataset.day;page=0;
-      dayBar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+    function selectDay(day){
+      if(!day||day===view.day)return;
+      view.day=day;page=0;
+      dayBar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.day===day)));
       updatePage();revealDay();
-    };
+    }
+    dayBar.onclick=e=>selectDay(e.target.closest('[data-day]')?.dataset.day);
+    bindDaySwipe(target.querySelector('.online-matches'),step=>{
+      selectDay(days[days.indexOf(view.day)+step]);
+    });
     let rankingLoaded=false,poolsLoaded=false;
     async function showTab(tab){
       if(ended&&tab==='predictions')tab='results';
@@ -348,4 +353,33 @@ async function loadTournamentRankings(host,ctx,tournamentId){
    }
   }catch(error){if(valid())report(poolsHost,error,loadPools);}}
  await Promise.all([loadGlobal(),loadPools()]);
+}
+
+
+function bindDaySwipe(grid,changeDay){
+  let start=null,blockClick=false;
+  grid.addEventListener('pointerdown',e=>{
+    blockClick=false;
+    if(!e.isPrimary){start=null;return;}
+    if(e.button!==0||e.target.closest('input,button,label,a,select,textarea'))return;
+    start={id:e.pointerId,x:e.clientX,y:e.clientY};
+  });
+  grid.addEventListener('pointermove',e=>{
+    if(!start||e.pointerId!==start.id)return;
+    const dx=Math.abs(e.clientX-start.x),dy=Math.abs(e.clientY-start.y);
+    if(dy>12&&dy>dx){start=null;return;}
+    if(dx>12&&dx>1.5*dy&&!grid.hasPointerCapture(e.pointerId))grid.setPointerCapture(e.pointerId);
+  });
+  grid.addEventListener('pointerup',e=>{
+    if(!start||e.pointerId!==start.id)return;
+    const dx=e.clientX-start.x,dy=e.clientY-start.y;
+    start=null;
+    if(Math.abs(dx)<45||Math.abs(dx)<1.5*Math.abs(dy))return;
+    blockClick=true;changeDay(dx<0?1:-1);
+  });
+  grid.addEventListener('pointercancel',()=>{start=null;});
+  grid.addEventListener('pointerleave',e=>{if(!grid.hasPointerCapture(e.pointerId))start=null;});
+  grid.addEventListener('click',e=>{
+    if(blockClick&&e.detail){blockClick=false;e.preventDefault();e.stopImmediatePropagation();}
+  },true);
 }
