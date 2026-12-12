@@ -327,7 +327,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 
 /* Shared score columns align names, inputs and saved feedback exactly. */
 .compact-match{--prediction-score-width:118px}
-.compact-match .match-contest,.compact-match .prediction-autosave{grid-template-columns:minmax(0,1fr) var(--prediction-score-width) minmax(0,1fr);column-gap:8px}
+.compact-match .match-contest,.compact-match .closed-score-summary,.compact-match .prediction-autosave{grid-template-columns:minmax(0,1fr) var(--prediction-score-width) minmax(0,1fr);column-gap:8px}
 .compact-match .match-final-score{text-align:center}
 @media(max-width:380px){.compact-match{--prediction-score-width:110px}}
 
@@ -494,3 +494,9 @@ body[data-seasonal-theme="christmas"] .tournament-tile::after{
 .result-entry-form label.choice{display:flex;align-items:center;max-width:none;gap:8px}
 .result-entry-form .choice input{width:18px;height:18px;flex:none;margin:0}
 #source-result-dialog .result-entry-form{gap:10px}
+
+.compact-match .closed-score-summary{display:grid;justify-items:center}
+.compact-match .match-points{position:static;transform:none;justify-self:center}
+[data-tab-settings] fieldset{margin:0;padding:0;border:0}
+[data-tab-settings] .tab-toggle{display:flex;align-items:center;gap:.5rem;padding:.3rem 0}
+[data-tab-settings] .tab-toggle input{width:auto;margin:0}
