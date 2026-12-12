@@ -484,3 +484,13 @@ body[data-seasonal-theme="christmas"] .tournament-tile::after{
 .online-matches .compact-match{padding:8px 10px!important;gap:4px}
 .online-matches .match-heading{flex-direction:row;flex-wrap:wrap;gap:0 .3em}
 .online-matches .match-contest{min-height:2.5em}
+
+#source-result-dialog{box-sizing:border-box;width:min(26rem,calc(100% - 24px));height:fit-content;max-height:85dvh;margin:auto;padding:16px;overflow:auto}
+#source-result-dialog::backdrop{background:#0009}
+#source-result-dialog h2{margin:0 0 12px}
+.result-entry-form .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+.result-entry-form .two label{min-width:0;overflow-wrap:anywhere}
+.result-entry-form .two input{font-size:16px;min-height:40px;text-align:center}
+.result-entry-form label.choice{display:flex;align-items:center;max-width:none;gap:8px}
+.result-entry-form .choice input{width:18px;height:18px;flex:none;margin:0}
+#source-result-dialog .result-entry-form{gap:10px}
