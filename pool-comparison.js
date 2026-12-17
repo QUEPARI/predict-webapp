@@ -6,8 +6,8 @@ function comparisonResult(x){
  if(x.home_score!=null && x.away_score!=null) return score(x.home_score,x.away_score);
  const {my_home:h,my_away:a,their_home:k,their_away:b}=x;
  if([h,a,k,b].some(v=>v==null)) return '—';
- const [dot,label]=h===k && a===b?['🟢','Exact dezelfde voorspelling']:Math.sign(h-a)===Math.sign(k-b)?['🟡','Zelfde winnaar, andere score']:['🔴','Andere winnaar'];
- return `<span role="img" aria-label="${label}" title="${label}">${dot}</span>`;
+ const [dot,label]=h===k && a===b?['exact','Exact dezelfde voorspelling']:Math.sign(h-a)===Math.sign(k-b)?['winner','Zelfde winnaar, andere score']:['other','Andere winnaar'];
+ return `<span class="comparison-dot comparison-dot-${dot}" role="img" aria-label="${label}" title="${label}"></span>`;
 }
 export async function loadPoolComparison(host,ctx,pool,member,name,kind='pool'){
  const target=document.createElement('section');host.replaceChildren(target);
