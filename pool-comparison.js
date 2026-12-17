@@ -2,13 +2,20 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const score=(h,a)=>h==null||a==null?'—':esc(h)+' - '+esc(a);
 const scoreTone=(m,h,a)=>h==null||a==null?'unpredicted':m.status!=='finished'||m.home_score==null||m.away_score==null?'pending':h===m.home_score&&a===m.away_score?'exact':Math.sign(h-a)===Math.sign(m.home_score-m.away_score)?'winner':'wrong';
 const predictionScore=(m,h,a)=>h==null||a==null?score(h,a):'<span class="score-tone score-tone-'+scoreTone(m,h,a)+'">'+score(h,a)+'</span>';
+function comparisonResult(x){
+ if(x.home_score!=null && x.away_score!=null) return score(x.home_score,x.away_score);
+ const {my_home:h,my_away:a,their_home:k,their_away:b}=x;
+ if([h,a,k,b].some(v=>v==null)) return '—';
+ const [dot,label]=h===k && a===b?['🟢','Exact dezelfde voorspelling']:Math.sign(h-a)===Math.sign(k-b)?['🟡','Zelfde winnaar, andere score']:['🔴','Andere winnaar'];
+ return `<span role="img" aria-label="${label}" title="${label}">${dot}</span>`;
+}
 export async function loadPoolComparison(host,ctx,pool,member,name,kind='pool'){
  const target=document.createElement('section');host.replaceChildren(target);
  const active=()=>target.isConnected&&ctx.isCurrent();target.innerHTML='<h3>Voorspellingen vergelijken</h3><p role="status">Laden…</p>';target.scrollIntoView({block:'nearest'});
  try{const r=await ctx.supabase.rpc(kind==='tournament'?'get_tournament_prediction_comparison':'get_pool_prediction_comparison',{[kind==='tournament'?'p_tournament':'p_pool']:pool.id,p_member:member,p_round:null});if(!active())return;if(r.error)throw r.error;const rows=r.data||[];
  const rounds=[...new Map(rows.map(x=>[x.round_id,x.round_name])).entries()];
  target.innerHTML=`<h3>Jij en ${esc(name)}</h3><p class="hint">Alleen wedstrijden waarvoor voorspellen gesloten is.</p><label>Ronde<select data-compare-round><option value="">Alle rondes</option>${rounds.map(([id,n])=>`<option value="${esc(id)}">${esc(n)}</option>`).join('')}</select></label><div class="table-wrap" data-comparison></div>`;
- const draw=()=>{const round=target.querySelector('select').value,list=rows.filter(x=>!round||x.round_id===round);target.querySelector('[data-comparison]').innerHTML=list.length?`<table class="comparison-table"><thead><tr><th>Ronde / wedstrijd</th><th>Jouw voorspelling</th><th>${esc(name)}</th><th class="result-column">Uitslag</th><th>Jouw punten</th><th>Punten medespeler</th></tr></thead><tbody>${list.map(x=>`<tr><td><small>${esc(x.round_name)}</small><br>${esc(x.home_name)} – ${esc(x.away_name)}</td><td>${predictionScore(x,x.my_home,x.my_away)}</td><td>${predictionScore(x,x.their_home,x.their_away)}</td><td class="result-column">${score(x.home_score,x.away_score)}</td><td>${x.my_points??'—'}</td><td>${x.their_points??'—'}</td></tr>`).join('')}</tbody></table>`:'<p>Er zijn nog geen voorspellingen beschikbaar om te vergelijken.</p>';};target.querySelector('select').onchange=draw;draw();
+ const draw=()=>{const round=target.querySelector('select').value,list=rows.filter(x=>!round||x.round_id===round);target.querySelector('[data-comparison]').innerHTML=list.length?`<table class="comparison-table"><thead><tr><th>Ronde / wedstrijd</th><th>Jouw voorspelling</th><th>${esc(name)}</th><th class="result-column">Uitslag</th><th>Jouw punten</th><th>Punten medespeler</th></tr></thead><tbody>${list.map(x=>`<tr><td><small>${esc(x.round_name)}</small><br>${esc(x.home_name)} – ${esc(x.away_name)}</td><td>${predictionScore(x,x.my_home,x.my_away)}</td><td>${predictionScore(x,x.their_home,x.their_away)}</td><td class="result-column">${comparisonResult(x)}</td><td>${x.my_points??'—'}</td><td>${x.their_points??'—'}</td></tr>`).join('')}</tbody></table>`:'<p>Er zijn nog geen voorspellingen beschikbaar om te vergelijken.</p>';};target.querySelector('select').onchange=draw;draw();
  }catch(e){if(active()){target.innerHTML='<p class="error" role="alert"></p><button class="ghost">Opnieuw proberen</button>';target.querySelector('p').textContent=e.message;target.querySelector('button').onclick=()=>loadPoolComparison(host,ctx,pool,member,name,kind);}}
 }
 export const loadTournamentComparison=(host,ctx,id,member,name)=>loadPoolComparison(host,ctx,{id},member,name,'tournament');
