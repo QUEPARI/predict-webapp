@@ -1,3 +1,14 @@
+function comparisonCounts(mine,rows,userId){
+ const counts=[0,0,0],seen=new Set();
+ if(mine?.home_score==null||mine.away_score==null)return counts;
+ for(const r of rows){
+  if(!r.user_id||r.user_id===userId||seen.has(r.user_id)||r.predicted_home==null||r.predicted_away==null)continue;
+  seen.add(r.user_id);
+  const exact=mine.home_score===r.predicted_home&&mine.away_score===r.predicted_away;
+  counts[exact?0:Math.sign(mine.home_score-mine.away_score)===Math.sign(r.predicted_home-r.predicted_away)?1:2]++;
+ }
+ return counts;
+}
 import {loadingScreen} from './loading-screen.js?v=loading-ui-20261024';
 const tabIcons = {
   predictions:'<path d="m4 16-1 5 5-1L20 8l-4-4zM14 6l4 4"/>',
@@ -179,7 +190,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
             <div class="field"><label class="sr-only" for="online-home-${esc(m.id)}">${esc(m.home_name)}</label><input id="online-home-${esc(m.id)}" aria-label="Score ${esc(m.home_name)}" class="score-tone score-tone-open" name="home" inputmode="numeric" type="number" min="0" max="99" step="1" required value="${esc(p?.home_score ?? '')}" ${allowed?'':'disabled'}></div>
             <div class="field"><label class="sr-only" for="online-away-${esc(m.id)}">${esc(m.away_name)}</label><input id="online-away-${esc(m.id)}" aria-label="Score ${esc(m.away_name)}" class="score-tone score-tone-open" name="away" inputmode="numeric" type="number" min="0" max="99" step="1" required value="${esc(p?.away_score ?? '')}" ${allowed?'':'disabled'}></div>
             </div><p role="status" data-prediction-message></p><button type="button" class="btn secondary" data-retry-prediction hidden>Opnieuw proberen</button></form>` : ''}
-          <div class="closed-score-summary" data-score-summary ${closed?'':'hidden'}><span class="prediction-chip score-tone score-tone-${outcome.state}" data-saved-score><span class="sr-only">Jouw voorspelling: </span><span data-saved-value>${p?p.home_score+' - '+p.away_score:'—'}</span></span><span class="match-points">${earned?.earned_points??'—'} pt</span></div>
+          <div class="closed-score-summary" data-score-summary ${closed?'':'hidden'}><span class="card-counts" data-compare-counts></span><span class="prediction-chip score-tone score-tone-${outcome.state}" data-saved-score><span class="sr-only">Jouw voorspelling: </span><span data-saved-value>${p?p.home_score+' - '+p.away_score:'—'}</span></span><span class="match-points">${earned?.earned_points??'—'} pt</span></div>
         </article>`;
       }).join('') || ''}</div><p data-empty-predictions>Geen wedstrijden op deze speeldag.</p>
       <div class="row"><button class="btn secondary" id="online-previous" ${page===0?'disabled':''}>Vorige</button>
@@ -207,11 +218,35 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
     const schema=target.querySelector('[data-detail-panel="schema"]');schema.className='panel stack';
     import('./knockout.js?v=bracket-20261127').then(({loadKnockoutSchema})=>{if(current(target,ctx))loadKnockoutSchema(schema,ctx,t.id,bracket).then(data=>{if(current(target,ctx)&&data)renderRules(data);});});
     const pager=target.querySelector('#online-next').closest('.row');pager.dataset.pagination='';target.append(pager);
+    let membershipsPromise;
+    async function sharedPools(){
+      if(!membershipsPromise)membershipsPromise=(async()=>{
+        const [mem,pools]=await Promise.all([ctx.supabase.from('pool_members').select('pool_id').eq('user_id',ctx.userId),ctx.supabase.from('pools').select('id').eq('tournament_id',t.id)]);
+        if(mem.error||pools.error)throw Error('Poules niet beschikbaar');
+        const ids=new Set(mem.data.map(r=>r.pool_id));return pools.data.filter(r=>ids.has(r.id));
+      })().catch(e=>{membershipsPromise=null;throw e;});
+      return membershipsPromise;
+    }
+    async function fillCounts(card,m){
+      const box=card.querySelector('[data-compare-counts]'),mine=myPredictions.get(m.id);
+      if(!box||box.dataset.loaded||open(m,t)||mine?.home_score==null||mine.away_score==null)return;
+      box.dataset.loaded='loading';
+      try{
+        const results=ctx.appAdmin===true?[await ctx.supabase.rpc('get_match_admin_comparison',{p_match:m.id})]:
+          await Promise.all((await sharedPools()).map(p=>ctx.supabase.rpc('get_match_pool_comparison',{p_match:m.id,p_pool:p.id})));
+        if(!current(target,ctx))return;
+        if(results.some(r=>r.error||!r.data?.visible)){delete box.dataset.loaded;return;}
+        const counts=comparisonCounts(mine,results.flatMap(r=>r.data.members||[]),ctx.userId);
+        const types=['exact','winner','other'],labels=['Exact dezelfde voorspelling','Zelfde winnaar, andere score','Andere winnaar'];
+        box.innerHTML=counts.map((n,i)=>n?`<span class="card-count comparison-dot-${types[i]}" role="img" aria-label="${labels[i]}: ${n}" title="${labels[i]}: ${n}">${n}</span>`:'').join('');
+        box.dataset.loaded='done';
+      }catch{delete box.dataset.loaded;}
+    }
     function updatePage(tab=view.tab){
       activeMatches=tab==='results'?resultMatches:visiblePredictions();
       page=Math.max(0,Math.min(page,Math.ceil(activeMatches.length/size)-1));
       const visibleIds=new Set(activeMatches.slice(page*size,(page+1)*size).map(m=>m.id));
-      target.querySelectorAll('[data-online-match]').forEach(card=>card.hidden=!visibleIds.has(card.dataset.onlineMatch));
+      target.querySelectorAll('[data-online-match]').forEach(card=>{card.hidden=!visibleIds.has(card.dataset.onlineMatch);if(!card.hidden&&tab==='predictions')fillCounts(card,list.find(m=>m.id===card.dataset.onlineMatch));});
       target.querySelector('[data-empty-predictions]').hidden=visiblePredictions().length>0;
       pager.hidden=!['predictions','results'].includes(tab)||activeMatches.length<=size;
       target.querySelectorAll('[data-detail-panel=results] tbody tr').forEach((row,i)=>row.hidden=i<page*size||i>=(page+1)*size);
