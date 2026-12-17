@@ -500,3 +500,10 @@ body[data-seasonal-theme="christmas"] .tournament-tile::after{
 [data-tab-settings] fieldset{margin:0;padding:0;border:0}
 [data-tab-settings] .tab-toggle{display:flex;align-items:center;gap:.5rem;padding:.3rem 0}
 [data-tab-settings] .tab-toggle input{width:auto;margin:0}
+
+.comparison-table{--comparison-badge-size:calc(1lh + 8px)}
+.comparison-table .score-tone,.comparison-dot{box-sizing:border-box;height:var(--comparison-badge-size);vertical-align:middle}
+.comparison-dot{display:inline-block;width:var(--comparison-badge-size);border-radius:50%}
+.comparison-dot-exact{background:#52b575}
+.comparison-dot-winner{background:#e8b52d}
+.comparison-dot-other{background:#d45542}
