@@ -507,3 +507,6 @@ body[data-seasonal-theme="christmas"] .tournament-tile::after{
 .comparison-dot-exact{background:#52b575}
 .comparison-dot-winner{background:#e8b52d}
 .comparison-dot-other{background:#d45542}
+
+.compact-match .card-counts{grid-column:1;grid-row:1;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;max-width:100%}
+.card-count{display:inline-grid;place-items:center;min-width:2em;height:2em;box-sizing:border-box;border-radius:50%;font-size:11px;font-weight:700;color:#101010;line-height:1;font-variant-numeric:tabular-nums}
