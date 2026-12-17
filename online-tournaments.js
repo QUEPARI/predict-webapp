@@ -238,7 +238,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
         if(results.some(r=>r.error||!r.data?.visible)){delete box.dataset.loaded;return;}
         const counts=comparisonCounts(mine,results.flatMap(r=>r.data.members||[]),ctx.userId);
         const types=['exact','winner','other'],labels=['Exact dezelfde voorspelling','Zelfde winnaar, andere score','Andere winnaar'];
-        box.innerHTML=counts.map((n,i)=>n?`<span class="card-count comparison-dot-${types[i]}" role="img" aria-label="${labels[i]}: ${n}" title="${labels[i]}: ${n}">${n}</span>`:'').join('');
+        box.innerHTML=counts.map((n,i)=>n?`<span class="card-count comparison-dot-${types[i]}" role="img" aria-label="${labels[i]}: ${n}" title="${labels[i]}: ${n}">${n>1?n:''}</span>`:'').join('');
         box.dataset.loaded='done';
       }catch{delete box.dataset.loaded;}
     }
