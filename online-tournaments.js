@@ -154,7 +154,13 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
     if(ended&&view.tab==='predictions')view.tab='results';
     const selected=allMatches.filter(m=>!view.round||m.round_id===view.round);
     const resultMatches=selected.filter(m=>m.home_score!=null).sort((a,b)=>(Date.parse(b.actual_start||b.scheduled_start)||-Infinity)-(Date.parse(a.actual_start||a.scheduled_start)||-Infinity));
-    const predictionMatches=[...allMatches].sort((a,b)=>(Date.parse(a.scheduled_start)||Infinity)-(Date.parse(b.scheduled_start)||Infinity));
+    const roundOrder=new Map((rounds.data||[]).map(r=>[r.id,r.round_order]));
+    const predictionMatches=[...allMatches].sort((a,b)=>{
+      const ta=Date.parse(a.scheduled_start),tb=Date.parse(b.scheduled_start);
+      if(Number.isFinite(ta))return Number.isFinite(tb)?ta-tb:-1;
+      if(Number.isFinite(tb))return 1;
+      return (roundOrder.get(a.round_id)??Number.MAX_SAFE_INTEGER)-(roundOrder.get(b.round_id)??Number.MAX_SAFE_INTEGER);
+    });
     const days=[...new Set(predictionMatches.map(m=>localDay(m.scheduled_start)))];
     const defaultDay=()=>days.find(d=>d!=='NNB'&&d>=localDay(new Date()))||days.filter(d=>d!=='NNB').at(-1)||days[0];
     if(!days.includes(view.day))view.day=defaultDay();
