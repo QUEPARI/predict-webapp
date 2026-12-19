@@ -1,5 +1,5 @@
 export function bindAdminScoreAlert(button,client,{isCurrent,onOpen}){
- let timer,busy=false,stopped=false;
+ let conflictTimer,checking=false,timer,busy=false,stopped=false;
  const home=button.closest('header')?.querySelector('.header-home');
  const group=document.createElement('div'), flag=document.createElement('button');
  group.style.cssText='display:flex;align-items:center;justify-self:start';
@@ -31,17 +31,24 @@ export function bindAdminScoreAlert(button,client,{isCurrent,onOpen}){
   }
   add(dlg,'button','Sluiten').onclick=()=>dialog.close();dlg.showModal();
  };
+ async function refreshConflicts(){
+  if(stopped||checking||!button.isConnected||!isCurrent())return;
+  checking=true;clearTimeout(conflictTimer);
+  try{
+   const result=await client.rpc('admin_score_conflicts');
+   if(stopped||!button.isConnected||!isCurrent())return;
+   if(!result.error&&Array.isArray(result.data)){rows=result.data;updateFlag();}
+  }catch{ /* Keep the last known alerts until the next refresh. */ }finally{checking=false;if(!stopped)conflictTimer=setTimeout(refreshConflicts,60000);}
+ }
  async function refresh(){
   if(stopped||!button.isConnected||!isCurrent())return;
   if(busy)return;busy=true;clearTimeout(timer);
   try{const r=await client.rpc('admin_result_alert');if(stopped||!button.isConnected||!isCurrent())return;if(r.error)throw r.error;
    const count=Number(r.data?.count)||0;button.hidden=count===0;button.querySelector('[data-score-count]').textContent=String(count);button.setAttribute('aria-label',`${count} gestarte wedstrijden zonder eindstand`);button.title=`${count} uitslagen invullen`;
    const blocked=r.data?.blocked_archives||[];document.querySelectorAll('[data-blocked-archives]').forEach(host=>{host.innerHTML='';if(blocked.length){const p=document.createElement('p');p.className='notice';p.textContent='Archivering wacht op ontbrekende uitslagen: '+blocked.map(t=>t.name).join(', ');host.append(p);}});
-   const conflicts=await client.rpc('admin_score_conflicts');if(stopped||!button.isConnected||!isCurrent())return;
-   if(!conflicts.error){rows=conflicts.data||[];updateFlag();}
    const next=Date.parse(r.data?.next_start)-Date.parse(r.data?.server_now);timer=setTimeout(refresh,Number.isFinite(next)&&next>0?Math.max(1000,Math.min(next+100,60000)):60000);
   }catch{if(!stopped)timer=setTimeout(refresh,60000);}finally{busy=false;}
  }
- button.onclick=onOpen;const visible=()=>{if(!document.hidden)refresh();};const changed=()=>refresh();document.addEventListener('visibilitychange',visible);document.addEventListener('predict-results-changed',changed);refresh();
- return ()=>{stopped=true;if(dlg?.open)dlg.close();if(home&&group.parentNode){group.before(home);group.remove();}clearTimeout(timer);document.removeEventListener('visibilitychange',visible);document.removeEventListener('predict-results-changed',changed);};
+ button.onclick=onOpen;const changed=()=>{refreshConflicts();refresh();};const visible=()=>{if(!document.hidden)changed();};document.addEventListener('visibilitychange',visible);document.addEventListener('predict-results-changed',changed);changed();
+ return ()=>{stopped=true;clearTimeout(conflictTimer);if(dlg?.open)dlg.close();if(home&&group.parentNode){group.before(home);group.remove();}clearTimeout(timer);document.removeEventListener('visibilitychange',visible);document.removeEventListener('predict-results-changed',changed);};
 }
