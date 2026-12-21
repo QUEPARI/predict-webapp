@@ -52,7 +52,32 @@ export async function loadKnockoutSchema(target,ctx,id,prefetched){
     drawSchema(target,r.data);return r.data;
   }catch(e){if(alive(target,ctx))target.textContent='Schema laden mislukt: '+e.message;}
 }
+function defaultSchemaRounds(rounds,matches){
+ return new Set(rounds.filter(r=>{
+  const games=matches.filter(m=>m.round===r.order);
+  return !games.length||!games.every(m=>m.bye||['finished','cancelled'].includes(m.status));
+ }).map(r=>r.order));
+}
 function drawSchema(target,data,admin=false){
+ const rounds=[...data.rounds].sort((a,b)=>a.order-b.order);
+ const visible=defaultSchemaRounds(rounds,data.matches);
+ const picker=document.createElement('details'),summary=document.createElement('summary'),options=document.createElement('div'),body=document.createElement('div');
+ picker.append(summary,options);options.style.cssText='display:flex;flex-wrap:wrap;gap:.5rem 1rem;padding:.5rem 0';
+ const render=()=>{
+  summary.textContent='Rondes tonen ('+visible.size+' van '+rounds.length+')';
+  if(visible.size)drawSelectedSchema(body,data,admin,visible);
+  else body.innerHTML='<p class="hint">Geen rondes zichtbaar. Kies een ronde bij ‘Rondes tonen’.</p>';
+ };
+ for(const r of rounds){
+  const label=document.createElement('label'),input=document.createElement('input');
+  label.style.cssText='display:inline-flex;align-items:center;gap:.4rem';input.type='checkbox';input.style.width='auto';input.checked=visible.has(r.order);
+  input.onchange=()=>{if(input.checked)visible.add(r.order);else visible.delete(r.order);render();};
+  label.append(input,document.createTextNode(r.name));options.append(label);
+ }
+ target.replaceChildren(picker,body);render();
+}
+function drawSelectedSchema(target,data,admin,visible){
+ const show=r=>visible.has(r.order);
  const matchTime=(m,fallback)=>m.start?new Intl.DateTimeFormat('nl-NL',{dateStyle:'short',timeStyle:'short',...(admin?{timeZone:'Europe/Amsterdam'}:{})}).format(new Date(m.start)):fallback;
  let groupOverview='';
  if(data.source_layout==='generic'){
@@ -61,17 +86,18 @@ function drawSchema(target,data,admin=false){
   const rounds=data.rounds.filter(r=>!groupRounds.includes(r)).sort((a,b)=>a.order-b.order);
   const matches=data.matches.filter(m=>!m.group).map(m=>({...m,position:m.number-m.round*1000,sourceParticipant:true}));
   const cards=(rs,ms)=>rs.map(r=>'<section class="stack"><h3>'+esc(r.name)+'</h3><div class="grid">'+ms.filter(m=>m.round===r.order).map(m=>'<article class="panel stack">'+(m.group?'<small>'+esc(m.group)+'</small>':'')+'<strong>'+esc(m.home||'NNB')+' – '+esc(m.away||'NNB')+'</strong><span>'+esc(m.home_score!=null?m.home_score+' – '+m.away_score:'Uitslag NNB')+'</span><small>'+esc(matchTime(m,'Tijd NNB'))+'</small></article>').join('')+'</div></section>').join('');
-  groupOverview=cards(groupRounds,groupMatches);
+  groupOverview=cards(groupRounds.filter(show),groupMatches);
   const complete=rounds.length&&rounds.every((r,i)=>{
    const roundMatches=matches.filter(m=>m.round===r.order);
    const positions=new Set(roundMatches.map(m=>m.position));
    return (!i||r.order===rounds[i-1].order+1)&&positions.size===roundMatches.length&&positions.size===2**(rounds.length-i-1)&&[...positions].every(p=>Number.isInteger(p)&&p>=1&&p<=positions.size);
   });
-  if(!complete){target.innerHTML='<h2>Toernooischema</h2><div class="stack">'+groupOverview+cards(rounds,matches)+'</div>';return;}
+  if(!complete){target.innerHTML='<h2>Toernooischema</h2><div class="stack">'+groupOverview+cards(rounds.filter(show),matches)+'</div>';return;}
   data={...data,rounds,matches};
  }
 
- target.innerHTML=`<h2>Volledig toernooischema</h2>${groupOverview?`<div class="stack">${groupOverview}<h3>Knock-outfase</h3></div>`:''}<div class="ko-bracket compact-public">${data.rounds.map(r=>`<section class="stack ko-round"><h3>${esc(r.name)}</h3>${data.matches.filter(m=>m.round===r.order&&!m.bye).map(m=>`<article class="panel ko-node" data-node="${esc(m.id)}">${person(m,'home')}${person(m,'away')}<small>${esc(matchTime(m,'NNB'))}</small></article>`).join('')}</section>`).join('')}</div>`;
+ data={...data,rounds:data.rounds.filter(show).sort((a,b)=>a.order-b.order),matches:data.matches.filter(m=>visible.has(m.round))};
+ target.innerHTML=`<h2>Volledig toernooischema</h2>${groupOverview?`<div class="stack">${groupOverview}${data.rounds.length?'<h3>Knock-outfase</h3>':''}</div>`:''}<div class="ko-bracket compact-public">${data.rounds.map(r=>`<section class="stack ko-round"><h3>${esc(r.name)}</h3>${data.matches.filter(m=>m.round===r.order&&!m.bye).map(m=>`<article class="panel ko-node" data-node="${esc(m.id)}">${person(m,'home')}${person(m,'away')}<small>${esc(matchTime(m,'NNB'))}</small></article>`).join('')}</section>`).join('')}</div>`;
  layoutBracket(target.querySelector('.ko-bracket'),data);
 }
 export async function loadKnockoutAdmin(target,ctx){
