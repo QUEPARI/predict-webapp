@@ -133,7 +133,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
 
     const size=50;
     const [matches,rounds,points,scoring,rules,bracketResponse] = await Promise.all([
-      (async()=>{const all=[];for(let offset=0;;offset+=500){const r=await ctx.supabase.from('matches').select('id,round_id,home_name,away_name,scheduled_start,actual_start,status,home_score,away_score,score_unit,first_to,start_time_confirmed,needs_review,predictions_enabled,data_source',{count:'exact'}).eq('tournament_id',t.id).order('scheduled_start').order('id').range(offset,offset+499);if(r.error)return r;all.push(...(r.data||[]));if((r.data||[]).length<500||all.length>=r.count)return {data:all};}})(),
+      (async()=>{const all=[];for(let offset=0;;offset+=500){const r=await ctx.supabase.from('matches').select('id,round_id,home_name,away_name,scheduled_start,actual_start,status,home_score,away_score,score_unit,first_to,start_time_confirmed,needs_review,predictions_enabled,data_source,api_seen,api_live_home,api_live_away',{count:'exact'}).eq('tournament_id',t.id).order('scheduled_start').order('id').range(offset,offset+499);if(r.error)return r;all.push(...(r.data||[]));if((r.data||[]).length<500||all.length>=r.count)return {data:all};}})(),
       ctx.supabase.from('tournament_rounds').select('id,name,round_order').eq('tournament_id',t.id).order('round_order'),
       joined ? ctx.supabase.rpc('get_my_match_points',{p_tournament_id:t.id}) : Promise.resolve({data:[]}),
       ctx.supabase.from('tournament_scoring').select('scoring_mode').eq('tournament_id',t.id),
@@ -164,7 +164,12 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
     const days=[...new Set(predictionMatches.map(m=>localDay(m.scheduled_start)))];
     const defaultDay=()=>days.find(d=>d!=='NNB'&&d>=localDay(new Date()))||days.filter(d=>d!=='NNB').at(-1)||days[0];
     if(!days.includes(view.day))view.day=defaultDay();
-    const visiblePredictions=()=>predictionMatches.filter(m=>localDay(m.scheduled_start)===view.day);
+    const live=m=>m.data_source==='betsapi'&&m.status==='live'&&!!m.api_seen;
+    const visiblePredictions=()=>predictionMatches.filter(m=>localDay(m.scheduled_start)===view.day).sort((a,b)=>view.day===localDay(new Date())?Number(live(b))-Number(live(a)):0);
+    const displayLive=(card,m)=>{card.style.order=live(m)&&localDay(m.scheduled_start)===localDay(new Date())?'-1':'0';
+      const badge=card.querySelector('[data-live-score]');badge.hidden=!live(m);
+      if(live(m)){badge.textContent='🔴 LIVE · Bijgewerkt om '+matchTime.format(new Date(m.api_seen));const score=card.querySelector('.match-final-score');score.textContent=m.api_live_home==null?'–':m.api_live_home+' - '+m.api_live_away;score.setAttribute('aria-label','Tussenstand');}
+    };
     let activeMatches=view.tab==='results'?resultMatches:visiblePredictions();
     page=Math.max(0,Math.min(page,Math.ceil(activeMatches.length/size)-1));
     const list=allMatches;
@@ -191,7 +196,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
         const allowed=joined && open(m,t),closed=!open(m,t),outcome=predictionOutcome(m,p);
         return `<article class="panel compact-match ${closed?'prediction-'+outcome.state+' match-comparable':'prediction-open'}" data-online-match="${esc(m.id)}">
           <div class="match-heading"><small class="muted">${esc(roundNames.get(m.round_id)||'Ronde onbekend')}${m.score_unit!=='goals'&&Number.isInteger(m.first_to)?' · First to '+m.first_to:''}</small><div class="match-meta"><span class="pill ${allowed?'is-open':'is-closed'}" data-open-state hidden></span><small>· ${localDay(m.scheduled_start)==='NNB'?'NNB':matchTime.format(new Date(m.scheduled_start))}</small></div></div>
-          <div class="match-contest"><strong>${esc(m.home_name).replace(' ','<br>')}</strong><span class="match-final-score" aria-label="Uitslag">${m.home_score!=null?m.home_score+' - '+m.away_score:'–'}</span><strong>${esc(m.away_name).replace(' ','<br>')}</strong></div>
+          <small class="muted" data-live-score hidden style="text-align:center" ></small><div class="match-contest"><strong>${esc(m.home_name).replace(' ','<br>')}</strong><span class="match-final-score" aria-label="Uitslag">${m.home_score!=null?m.home_score+' - '+m.away_score:'–'}</span><strong>${esc(m.away_name).replace(' ','<br>')}</strong></div>
           ${joined ? `<form class="prediction-inline prediction-autosave" data-online-predict="${esc(m.id)}" ${closed?'hidden':''}><div class="two">
             <div class="field"><label class="sr-only" for="online-home-${esc(m.id)}">${esc(m.home_name)}</label><input id="online-home-${esc(m.id)}" aria-label="Score ${esc(m.home_name)}" class="score-tone score-tone-open" name="home" inputmode="numeric" type="number" min="0" max="99" step="1" required value="${esc(p?.home_score ?? '')}" ${allowed?'':'disabled'}></div>
             <div class="field"><label class="sr-only" for="online-away-${esc(m.id)}">${esc(m.away_name)}</label><input id="online-away-${esc(m.id)}" aria-label="Score ${esc(m.away_name)}" class="score-tone score-tone-open" name="away" inputmode="numeric" type="number" min="0" max="99" step="1" required value="${esc(p?.away_score ?? '')}" ${allowed?'':'disabled'}></div>
@@ -252,7 +257,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
       activeMatches=tab==='results'?resultMatches:visiblePredictions();
       page=Math.max(0,Math.min(page,Math.ceil(activeMatches.length/size)-1));
       const visibleIds=new Set(activeMatches.slice(page*size,(page+1)*size).map(m=>m.id));
-      target.querySelectorAll('[data-online-match]').forEach(card=>{card.hidden=!visibleIds.has(card.dataset.onlineMatch);if(!card.hidden&&tab==='predictions')fillCounts(card,list.find(m=>m.id===card.dataset.onlineMatch));});
+      target.querySelectorAll('[data-online-match]').forEach(card=>{card.hidden=!visibleIds.has(card.dataset.onlineMatch);if(!card.hidden)displayLive(card,list.find(m=>m.id===card.dataset.onlineMatch));if(!card.hidden&&tab==='predictions')fillCounts(card,list.find(m=>m.id===card.dataset.onlineMatch));});
       target.querySelector('[data-empty-predictions]').hidden=visiblePredictions().length>0;
       pager.hidden=!['predictions','results'].includes(tab)||activeMatches.length<=size;
       target.querySelectorAll('[data-detail-panel=results] tbody tr').forEach((row,i)=>row.hidden=i<page*size||i>=(page+1)*size);
@@ -305,6 +310,23 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
       if(current(target,ctx)&&hasDraft()){event.preventDefault();event.returnValue='';}
     },{signal:ctx.signal});
     showTab(view.tab);
+    if(allMatches.some(m=>m.data_source==='betsapi')){
+      let timer,refreshNeeded=false;
+      const tick=async()=>{if(!current(target,ctx))return;try{
+        if(!document.hidden&&view.tab==='predictions'&&view.day===localDay(new Date())){
+          const ids=visiblePredictions().filter(m=>m.data_source==='betsapi'&&m.status!=='finished').map(m=>m.id);
+          if(ids.length){const res=await ctx.supabase.from('matches').select('id,status,predictions_enabled,api_seen,api_live_home,api_live_away,home_score,away_score').in('id',ids);
+            if(!current(target,ctx))return;if(!res.error){for(const row of res.data||[]){const m=list.find(x=>x.id===row.id);if(!m)continue;
+              if(row.status==='finished'&&m.status!=='finished')refreshNeeded=true;
+              Object.assign(m,row);const card=target.querySelector('[data-online-match="'+m.id+'"]');if(!card)continue;
+              if(!open(m,t)){const f=card.querySelector('form');if(f){f.hidden=true;f.querySelectorAll('input,button').forEach(x=>x.disabled=true);}card.classList.add('match-comparable');card.querySelector('[data-score-summary]').hidden=false;}
+              if(row.status==='finished')card.querySelector('.match-final-score').textContent=row.home_score+' - '+row.away_score;
+            }updatePage();}}
+          if(refreshNeeded&&!hasDraft()&&!target.contains(document.activeElement?.closest('form'))){await loadTournamentDetail(host,ctx,page,'',view);return;}
+        }
+      }finally{if(current(target,ctx))timer=setTimeout(tick,15000);}};
+      timer=setTimeout(tick,15000);ctx.signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
+    }
     let dayTimer;
     const watchDay=()=>{const midnight=new Date();midnight.setHours(24,0,0,0);dayTimer=setTimeout(()=>{if(current(target,ctx)){renderDays();updatePage();watchDay();}},Math.max(100,midnight.getTime()-Date.now()+50));};
     watchDay();ctx.signal.addEventListener('abort',()=>clearTimeout(dayTimer),{once:true});

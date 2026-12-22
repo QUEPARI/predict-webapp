@@ -7,3 +7,5 @@
 - **Punten:** get_my_match_points, round_scoring en tournament_scoring; controleer additive en replacement.
 - **Push:** predict_push.match_finished vult deliveries; predict-push-dispatch verwerkt de wachtrij.
 - **Test en publicatie:** bewaar SQL onder supabase/migrations. Test dag, ronde, tijdwijziging en opnieuw sluiten binnen een teruggedraaide transactie. Werk moduleversies door tot index.html en controleer de Pages-run voor de commit op main.
+
+**Live:** rond wedstrijden elke minuut, bij recent waargenomen livewedstrijden elke 15 seconden. Eén centrale BetsAPI-aanroep per cyclus. Alleen ended verwerkt een eindstand; api_live_home/away en api_seen zijn uitsluitend tussenstanden. Bij wegvallen uit inplay volgt een ended-controle. De kaart leest alleen uit Supabase. Handmatige score-invoer is bij BetsAPI geblokkeerd.

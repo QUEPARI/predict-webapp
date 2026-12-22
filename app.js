@@ -7,7 +7,7 @@ import {loadAdminAccounts} from './admin-accounts.js?v=pools-account-20261023';
 import {validAccent,accentPalette,applyAccent} from './branding.js?v=header-20261017';
 import { createClient } from
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import {loadTournamentCatalog,loadTournamentDetail} from './online-tournaments.js?v=winner-rate';
+import {loadTournamentCatalog,loadTournamentDetail} from './online-tournaments.js?v=bets-live1';
 import {loadOnlineProfile} from './online-profile.js?v=start-on-tournament';
 
 // Centrally configured branding; no user data is stored in the public response.
@@ -512,10 +512,10 @@ async function loadAdminMatches() {
             ${m.match_status !== 'scheduled' || m.actual_start != null
               ? 'disabled title="Alleen een nog niet als gestart geregistreerde wedstrijd kan worden gestart"'
               : 'title="Registreer de waargenomen daadwerkelijke start en sluit voorspellingen"'}>Wedstrijd gestart</button>
-          <button class="btn secondary" data-result-match="${esc(m.match_id)}"
+          ${m.data_source==='betsapi'?'<span class="muted mini">Uitslag via BETS.API</span>':`<button class="btn secondary" data-result-match="${esc(m.match_id)}"
             ${!canRecordAdminResult(m)
               ? 'disabled title="Uitslag vereist een geregistreerde werkelijke start of verstreken geplande starttijd, plus geldige ronde en formaat"'
-              : 'title="Handmatige eindstand met auditregistratie invoeren"'}>Uitslag invoeren</button>
+              : 'title="Handmatige eindstand met auditregistratie invoeren"'}>Uitslag invoeren</button>`}
         </div></details>`}
       </td>
     </tr>`;
@@ -1026,7 +1026,7 @@ async function loadAdminTournamentPublications(force=false) {
   if(!force&&target.querySelector('[data-ko-dirty="true"]'))return;
   tournamentManagementController?.abort();tournamentManagementController=new AbortController();const managementSignal=tournamentManagementController.signal;
   const userId=currentUser.id;
-  try{const {loadTournamentManagement}=await import('./tournament-management.js?v=ops1');
+  try{const {loadTournamentManagement}=await import('./tournament-management.js?v=bets-live1');
     if(!target.isConnected||managementSignal.aborted)return;
     await loadTournamentManagement(target,{supabase,signal:managementSignal,isCurrent:()=>currentUser?.id===userId&&['admin','super_admin'].includes(currentRole),
       onCreate:()=>{const general=document.getElementById('admin-tournament-publications');if(general?.querySelector('[data-ko-dirty="true"]')&&!confirm('Niet-opgeslagen toernooiwijzigingen laten vervallen?'))return;if(general)general.querySelectorAll('[data-ko-dirty]').forEach(el=>el.dataset.koDirty='false');adminGameId='';adminGameName='Nieuw toernooi';const ko=document.querySelector('#admin-knockout');if(ko)ko.dataset.tournament='';const create=document.querySelector('#ko-create');if(create)create.hidden=false;const open=()=>{if(managementSignal.aborted||currentUser?.id!==userId)return;const details=document.querySelector('#ko-create details');if(!details)return;document.removeEventListener('predict-knockout-ready',open);details.open=true;details.scrollIntoView({block:'start'});details.querySelector('input[name=name]')?.focus({preventScroll:true});};document.addEventListener('predict-knockout-ready',open,{signal:managementSignal});showAdminSection('schema');open();},
