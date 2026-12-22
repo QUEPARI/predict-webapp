@@ -133,7 +133,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
 
     const size=50;
     const [matches,rounds,points,scoring,rules,bracketResponse] = await Promise.all([
-      (async()=>{const all=[];for(let offset=0;;offset+=500){const r=await ctx.supabase.from('matches').select('id,round_id,home_name,away_name,scheduled_start,actual_start,status,home_score,away_score,score_unit,first_to,start_time_confirmed,needs_review,predictions_enabled',{count:'exact'}).eq('tournament_id',t.id).order('scheduled_start').order('id').range(offset,offset+499);if(r.error)return r;all.push(...(r.data||[]));if((r.data||[]).length<500||all.length>=r.count)return {data:all};}})(),
+      (async()=>{const all=[];for(let offset=0;;offset+=500){const r=await ctx.supabase.from('matches').select('id,round_id,home_name,away_name,scheduled_start,actual_start,status,home_score,away_score,score_unit,first_to,start_time_confirmed,needs_review,predictions_enabled,data_source',{count:'exact'}).eq('tournament_id',t.id).order('scheduled_start').order('id').range(offset,offset+499);if(r.error)return r;all.push(...(r.data||[]));if((r.data||[]).length<500||all.length>=r.count)return {data:all};}})(),
       ctx.supabase.from('tournament_rounds').select('id,name,round_order').eq('tournament_id',t.id).order('round_order'),
       joined ? ctx.supabase.rpc('get_my_match_points',{p_tournament_id:t.id}) : Promise.resolve({data:[]}),
       ctx.supabase.from('tournament_scoring').select('scoring_mode').eq('tournament_id',t.id),
@@ -155,7 +155,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
     const selected=allMatches.filter(m=>!view.round||m.round_id===view.round);
     const resultMatches=selected.filter(m=>m.home_score!=null).sort((a,b)=>(Date.parse(b.actual_start||b.scheduled_start)||-Infinity)-(Date.parse(a.actual_start||a.scheduled_start)||-Infinity));
     const roundOrder=new Map((rounds.data||[]).map(r=>[r.id,r.round_order]));
-    const predictionMatches=[...allMatches].sort((a,b)=>{
+    const predictionMatches=allMatches.filter(m=>m.data_source!=='betsapi' || (Number.isFinite(Date.parse(m.scheduled_start)) && [m.home_name,m.away_name].every(name=>name?.trim() && name.trim().toUpperCase()!=='NNB'))).sort((a,b)=>{
       const ta=Date.parse(a.scheduled_start),tb=Date.parse(b.scheduled_start);
       if(Number.isFinite(ta))return Number.isFinite(tb)?ta-tb:-1;
       if(Number.isFinite(tb))return 1;
