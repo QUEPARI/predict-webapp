@@ -510,3 +510,15 @@ body[data-seasonal-theme="christmas"] .tournament-tile::after{
 
 .compact-match .card-counts{grid-column:1;grid-row:1;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;max-width:100%}
 .card-count{display:inline-grid;place-items:center;min-width:2em;height:2em;box-sizing:border-box;border-radius:50%;font-size:11px;font-weight:700;color:#101010;line-height:1;font-variant-numeric:tabular-nums}
+
+.ranking-table .winner-rate{color:var(--muted);white-space:nowrap}
+@media(max-width:600px){
+ [data-global-ranking] .ranking-table{width:100%;table-layout:fixed}
+ [data-global-ranking] .ranking-table :is(th,td){padding:8px 3px}
+ [data-global-ranking] .ranking-table th:nth-child(1){width:8%}
+ [data-global-ranking] .ranking-table th:nth-child(2){width:32%}
+ [data-global-ranking] .ranking-table th:nth-child(3){width:18%}
+ [data-global-ranking] .ranking-table th:nth-child(4){width:28%}
+ [data-global-ranking] .ranking-table th:nth-child(5){width:14%}
+ [data-global-ranking] .ranking-table .name-link{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+}
