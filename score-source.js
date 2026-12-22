@@ -28,6 +28,7 @@ export async function loadScoreSource(host,ctx,tournament,onSaved){
  const rpc=async(name,args)=>{const r=await ctx.supabase.rpc(name,args);if(r.error)throw r.error;return r.data;};
  try{
   let data=await rpc('get_tournament_score_source',{p_tournament:tournament});if(!alive())return;
+  if(data.source==='betsapi'){host.innerHTML='<p class="notice"><strong>BETS.API</strong> · Uitslagen worden automatisch opgehaald. Deze bron staat vast.</p>';const conflicts=(data.manual_results||[]).filter(r=>r.conflict);for(const r of conflicts){const line=document.createElement('p');line.textContent=r.home_name+' – '+r.away_name+': handmatig '+r.home_score+'–'+r.away_score+', bron '+r.source_home_score+'–'+r.source_away_score;host.append(line);}return;}
   host.innerHTML=`<details class="admin-fold"><summary>Uitslagenbron</summary><form class="stack">${scoreSourceFields()}<button class="btn">Uitslagenbron opslaan</button><p role="status" data-source-message></p></form><div data-source-report></div><button type="button" class="btn" data-fetch-scores>Nu scores ophalen</button></details>`;
   if(host.hasAttribute('data-source-inline')){const fold=host.querySelector('details.admin-fold');fold.querySelector('summary').remove();fold.replaceWith(...fold.childNodes);}
   const form=host.querySelector('form'),message=host.querySelector('[data-source-message]'),button=host.querySelector('[data-fetch-scores]');

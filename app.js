@@ -596,7 +596,7 @@ async function editAdminMatch(matchId) {
   const options = ['<option value="">Onbekend</option>', ...(rounds ?? []).map(r =>
     `<option value="${esc(r.round_id)}" ${r.round_id === match.round_id ? 'selected' : ''}>${esc(r.round_name)}</option>`
   )].join('');
-  const {dutchInput,dutchToUTC}=await import('./knockout.js?v=bracket-20261127');
+  const {dutchInput,dutchToUTC}=await import('./knockout.js?v=cleanup-dec22');
   editor.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;gap:12px">
       <h2 id="admin-edit-title" style="margin:0">Wedstrijd bewerken</h2>
       <button type="button" class="ghost" id="admin-edit-close" aria-label="Sluiten">✕</button>
@@ -983,7 +983,7 @@ async function recordAdminMatchStart(matchId) {
     const enteredTime = dialog.querySelector('#start-actual-time').value;
     let verifiedStart = null;
     if (enteredTime) {
-      const {dutchToUTC}=await import('./knockout.js?v=bracket-20261127');let parsed;try{parsed=new Date(dutchToUTC(enteredTime));}catch(error){message.textContent=error.message;return;}
+      const {dutchToUTC}=await import('./knockout.js?v=cleanup-dec22');let parsed;try{parsed=new Date(dutchToUTC(enteredTime));}catch(error){message.textContent=error.message;return;}
       if (!Number.isFinite(parsed.getTime()) || parsed.getTime() > Date.now()) {
         message.textContent = 'Vul een geldige werkelijke starttijd in die niet in de toekomst ligt.';
         return;
@@ -1026,7 +1026,7 @@ async function loadAdminTournamentPublications(force=false) {
   if(!force&&target.querySelector('[data-ko-dirty="true"]'))return;
   tournamentManagementController?.abort();tournamentManagementController=new AbortController();const managementSignal=tournamentManagementController.signal;
   const userId=currentUser.id;
-  try{const {loadTournamentManagement}=await import('./tournament-management.js?v=tournament-tabs-dec12');
+  try{const {loadTournamentManagement}=await import('./tournament-management.js?v=cleanup-dec22');
     if(!target.isConnected||managementSignal.aborted)return;
     await loadTournamentManagement(target,{supabase,signal:managementSignal,isCurrent:()=>currentUser?.id===userId&&['admin','super_admin'].includes(currentRole),
       onCreate:()=>{const general=document.getElementById('admin-tournament-publications');if(general?.querySelector('[data-ko-dirty="true"]')&&!confirm('Niet-opgeslagen toernooiwijzigingen laten vervallen?'))return;if(general)general.querySelectorAll('[data-ko-dirty]').forEach(el=>el.dataset.koDirty='false');adminGameId='';adminGameName='Nieuw toernooi';const ko=document.querySelector('#admin-knockout');if(ko)ko.dataset.tournament='';const create=document.querySelector('#ko-create');if(create)create.hidden=false;const open=()=>{if(managementSignal.aborted||currentUser?.id!==userId)return;const details=document.querySelector('#ko-create details');if(!details)return;document.removeEventListener('predict-knockout-ready',open);details.open=true;details.scrollIntoView({block:'start'});details.querySelector('input[name=name]')?.focus({preventScroll:true});};document.addEventListener('predict-knockout-ready',open,{signal:managementSignal});showAdminSection('schema');open();},
@@ -1529,13 +1529,12 @@ render=function(){
 
 function loadAdminKnockout(){const target=document.getElementById('admin-knockout');if(!target||target.dataset.loaded)return;target.dataset.loaded='true';
   knockoutScreenController=new AbortController();const signal=knockoutScreenController.signal,userId=currentUser.id;
-  import('./knockout.js?v=bracket-20261127').then(({loadKnockoutAdmin})=>{
+  import('./knockout.js?v=cleanup-dec22').then(({loadKnockoutAdmin})=>{
     if(!signal.aborted&&target.isConnected)loadKnockoutAdmin(target,{supabase,signal,isCurrent:()=>currentUser?.id===userId,onSaved:()=>{loadAdminMatches();loadAdminTournamentPublications();}});
   }).catch(()=>{if(!signal.aborted&&target.isConnected)target.textContent='Knock-outbeheer laden mislukt. Open Beheer opnieuw.';});
 }
 
 let tournamentManagementController=null;
-let templateManagementController=null;
 let selectedAdminSection='tournaments';
 let adminNavObserver=null;
 function openAdminGameSection(id,name,knockout,section){
@@ -1554,14 +1553,13 @@ function refreshAdminGameContext(){
  header.querySelector('[data-context-matches]')?.addEventListener('click',()=>openAdminGameSection(adminGameId,adminGameName,adminGameKnockout,'matches'));
  }
 }
-async function loadAdminTemplates(){const target=document.getElementById('admin-templates');if(!target||target.children.length)return;target.textContent='Sjablonen laden…';try{const {loadTemplateManagement}=await import('./template-management.js?v=refinements-20261017');if(!target.isConnected)return;await loadTemplateManagement(target,{supabase,signal:templateManagementController.signal,isCurrent:()=>['admin','super_admin'].includes(currentRole),onSaved:()=>document.dispatchEvent(new CustomEvent('predict-knockout-templates-changed'))});}catch(error){if(target.isConnected)target.textContent='Sjablonen laden mislukt: '+error.message;}}
 function showAdminSection(id){
  if(id==='qa'||id==='templates')id='tournaments';if(id==='notifications')id='settings';
  selectedAdminSection=id;
  if(id==='accounts'){const host=document.querySelector('[data-admin-accounts]'),userId=currentUser?.id;if(host&&!host.dataset.loaded){host.dataset.loaded='true';loadAdminAccounts(host,{supabase,isCurrent:()=>currentUser?.id===userId&&['admin','super_admin'].includes(currentRole)});}}
  document.querySelectorAll('[data-admin-panel]').forEach(panel=>panel.hidden=panel.dataset.adminPanel!==id);
  document.querySelectorAll('[data-admin-section]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.adminSection===(['schema','matches','rankings'].includes(id)?'tournaments':id))));
- if(['schema','matches','rankings'].includes(id))refreshAdminGameContext();if(id==='templates')loadAdminTemplates();
+ if(['schema','matches','rankings'].includes(id))refreshAdminGameContext();
  if(id==='matches')loadAdminMatches();if(id==='tournaments'&&!document.getElementById('admin-tournament-publications')?.querySelector('[data-admin-games]'))loadAdminTournamentPublications();if(id==='schema')loadAdminKnockout();
  if(id==='settings'){const h=document.getElementById('app-appearance');if(h&&!h.children.length)loadAppearanceSettings(h);}
  if(id==='settings'){const host=document.getElementById('admin-push');if(host&&!host.children.length)import('./push-notifications.js?v=push-times-20261017').then(({loadPushAdmin})=>{if(host.isConnected)loadPushAdmin(host,supabase);}).catch(()=>host.textContent='Meldingen laden mislukt.');}
@@ -1570,17 +1568,16 @@ document.addEventListener('predict-admin-schema-created',e=>{if(!e.detail?.id)re
 
 const renderBeforeAdminNavigation=render;
 render=function(){
- adminNavObserver?.disconnect();templateManagementController?.abort();templateManagementController=new AbortController();tournamentManagementController?.abort();renderBeforeAdminNavigation();if(!currentUser||!['admin','super_admin'].includes(currentRole)||state.tab!=='admin')return;
+ adminNavObserver?.disconnect();tournamentManagementController?.abort();renderBeforeAdminNavigation();if(!currentUser||!['admin','super_admin'].includes(currentRole)||state.tab!=='admin')return;
  const publication=document.getElementById('admin-tournament-publications'),old=publication?.closest('section');if(!old)return;
  const shell=document.createElement('section');shell.className='admin-shell stack';shell.innerHTML='<h1>Beheer</h1><div data-blocked-archives></div><nav class="admin-subnav" aria-label="Beheeronderdelen"></nav>';
  document.querySelector('.nav')?.after(shell);
  const nav=shell.querySelector('nav');
  const appearance=document.createElement('section');appearance.id='app-appearance';appearance.className='panel stack';
- const templates=document.createElement('section');templates.id='admin-templates';templates.className='panel stack';
  const pushPanel=document.createElement('section');pushPanel.id='admin-push';pushPanel.className='panel stack';
  const groups=[['settings','Instellingen',appearance],['tournaments','Spellen',publication],['schema','Schema’s',document.getElementById('admin-knockout')],['matches','Wedstrijden',document.getElementById('admin-matches')?.closest('.panel')],['accounts','Accounts',document.getElementById('account-invitations')],['rankings','Klassementen',document.getElementById('admin-leaderboards')]];
  groups.forEach(([id,label,content])=>{if(!content)return;const panel=document.createElement('section');panel.dataset.adminPanel=id;panel.className='stack';panel.setAttribute('aria-label',label);const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.adminSection=id;button.onclick=()=>{if(id==='tournaments'){delete publication.dataset.selectedTournament;loadAdminTournamentPublications(true);}showAdminSection(id);};if(!['schema','matches','rankings'].includes(id))nav.append(button);if(id==='matches'){const refresh=document.getElementById('admin-refresh');if(refresh)panel.append(refresh);}panel.append(content);shell.append(panel);});
- const settingsPanel=shell.querySelector('[data-admin-panel="settings"]');for(const [content,label] of [[appearance,'Uiterlijk van Predict'],[pushPanel,'Pushmeldingen']]){const fold=document.createElement('details');fold.className='admin-fold settings-fold';const summary=document.createElement('summary');summary.textContent=label;fold.append(summary,content);settingsPanel?.append(fold);}const templateFold=document.createElement('details');templateFold.className='admin-fold';templateFold.dataset.gameTemplates='';const templateSummary=document.createElement('summary');templateSummary.textContent='Sjablonen';templateFold.append(templateSummary,templates);shell.querySelector('[data-admin-panel="tournaments"]')?.append(templateFold);templateFold.ontoggle=()=>{if(templateFold.open)loadAdminTemplates();};old.remove();const updateAdminOffset=()=>shell.style.setProperty('--admin-game-top',(nav.getBoundingClientRect().height)+'px');adminNavObserver=new ResizeObserver(updateAdminOffset);adminNavObserver.observe(nav);updateAdminOffset();showAdminSection(selectedAdminSection);
+ const settingsPanel=shell.querySelector('[data-admin-panel="settings"]');for(const [content,label] of [[appearance,'Uiterlijk van Predict'],[pushPanel,'Pushmeldingen']]){const fold=document.createElement('details');fold.className='admin-fold settings-fold';const summary=document.createElement('summary');summary.textContent=label;fold.append(summary,content);settingsPanel?.append(fold);}old.remove();const updateAdminOffset=()=>shell.style.setProperty('--admin-game-top',(nav.getBoundingClientRect().height)+'px');adminNavObserver=new ResizeObserver(updateAdminOffset);adminNavObserver.observe(nav);updateAdminOffset();showAdminSection(selectedAdminSection);
 };
 
 const renderBeforeHeaderNavigation=render;
