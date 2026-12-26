@@ -133,7 +133,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
 
     const size=50;
     const [matches,rounds,points,scoring,rules,bracketResponse] = await Promise.all([
-      (async()=>{const all=[];for(let offset=0;;offset+=500){const r=await ctx.supabase.from('matches').select('id,round_id,home_name,away_name,scheduled_start,actual_start,status,home_score,away_score,score_unit,first_to,start_time_confirmed,needs_review,predictions_enabled,data_source,api_seen,api_live_home,api_live_away',{count:'exact'}).eq('tournament_id',t.id).order('scheduled_start').order('id').range(offset,offset+499);if(r.error)return r;all.push(...(r.data||[]));if((r.data||[]).length<500||all.length>=r.count)return {data:all};}})(),
+      (async()=>{const all=[];for(let offset=0;;offset+=500){const r=await ctx.supabase.from('matches').select('id,round_id,home_name,away_name,scheduled_start,actual_start,status,home_score,away_score,score_unit,first_to,start_time_confirmed,needs_review,predictions_enabled,data_source,api_seen,api_live_home,api_live_away,api_live_legs',{count:'exact'}).eq('tournament_id',t.id).order('scheduled_start').order('id').range(offset,offset+499);if(r.error)return r;all.push(...(r.data||[]));if((r.data||[]).length<500||all.length>=r.count)return {data:all};}})(),
       ctx.supabase.from('tournament_rounds').select('id,name,round_order').eq('tournament_id',t.id).order('round_order'),
       joined ? ctx.supabase.rpc('get_my_match_points',{p_tournament_id:t.id}) : Promise.resolve({data:[]}),
       ctx.supabase.from('tournament_scoring').select('scoring_mode').eq('tournament_id',t.id),
@@ -168,7 +168,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
     const visiblePredictions=()=>predictionMatches.filter(m=>localDay(m.scheduled_start)===view.day).sort((a,b)=>view.day===localDay(new Date())?Number(live(b))-Number(live(a)):0);
     const displayLive=(card,m)=>{card.style.order=live(m)&&localDay(m.scheduled_start)===localDay(new Date())?'-1':'0';
       const badge=card.querySelector('[data-live-score]');badge.hidden=!live(m);
-      if(live(m)){badge.textContent='🔴 LIVE · Bijgewerkt om '+matchTime.format(new Date(m.api_seen));const score=card.querySelector('.match-final-score');score.textContent=m.api_live_home==null?'–':m.api_live_home+' - '+m.api_live_away;score.setAttribute('aria-label','Tussenstand');}
+      if(live(m)){badge.textContent='🔴 LIVE'+(m.api_live_legs?' · Legs '+m.api_live_legs:'')+' · '+matchTime.format(new Date(m.api_seen));const score=card.querySelector('.match-final-score');score.textContent=m.api_live_home==null?'…':m.api_live_home+' - '+m.api_live_away;score.setAttribute('aria-label','Tussenstand');}
     };
     let activeMatches=view.tab==='results'?resultMatches:visiblePredictions();
     page=Math.max(0,Math.min(page,Math.ceil(activeMatches.length/size)-1));
@@ -315,7 +315,7 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
       const tick=async()=>{if(!current(target,ctx))return;try{
         if(!document.hidden&&view.tab==='predictions'&&view.day===localDay(new Date())){
           const ids=visiblePredictions().filter(m=>m.data_source==='betsapi'&&m.status!=='finished').map(m=>m.id);
-          if(ids.length){const res=await ctx.supabase.from('matches').select('id,status,predictions_enabled,api_seen,api_live_home,api_live_away,home_score,away_score').in('id',ids);
+          if(ids.length){const res=await ctx.supabase.from('matches').select('id,status,predictions_enabled,api_seen,api_live_home,api_live_away,api_live_legs,home_score,away_score').in('id',ids);
             if(!current(target,ctx))return;if(!res.error){for(const row of res.data||[]){const m=list.find(x=>x.id===row.id);if(!m)continue;
               if(row.status==='finished'&&m.status!=='finished')refreshNeeded=true;
               Object.assign(m,row);const card=target.querySelector('[data-online-match="'+m.id+'"]');if(!card)continue;
