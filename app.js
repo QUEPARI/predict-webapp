@@ -7,7 +7,7 @@ import {loadAdminAccounts} from './admin-accounts.js?v=pools-account-20261023';
 import {validAccent,accentPalette,applyAccent} from './branding.js?v=header-20261017';
 import { createClient } from
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import {loadTournamentCatalog,loadTournamentDetail} from './online-tournaments.js?v=bets-live2';
+import {loadTournamentCatalog,loadTournamentDetail} from './online-tournaments.js?v=live-card3';
 import {loadOnlineProfile} from './online-profile.js?v=start-on-tournament';
 
 // Centrally configured branding; no user data is stored in the public response.
@@ -498,7 +498,7 @@ async function loadAdminMatches() {
       <td>${m.needs_review ? 'Controle nodig' : 'Gecontroleerd'}</td>
       <td>${isOpen(m)?'Voorspellen open':m.home_score!=null?'Afgerond':canRecordAdminResult(m)?'Uitslag nodig':'Voorspellen gesloten'}</td><td class="result-column">${m.home_score!=null?esc(m.home_score)+'–'+esc(m.away_score):'—'}</td>
       <td>
-        ${sourceLocked?`<span class="muted mini">Mastercaller</span>${sourceResponse.error?'':`<button class="ghost mini" data-result-match="${esc(m.match_id)}" ${canRecordSourceResult(m)?'':'disabled'}>${m.home_score!=null?'Uitslag aanpassen':'Uitslag invoeren'}</button>`}`:`<details class="match-action-menu"><summary>Acties</summary><div class="stack">
+        ${sourceLocked&&m.data_source==='betsapi'?'<span class="muted mini">Uitslag via BetsAPI</span>':sourceLocked?`<span class="muted mini">Mastercaller</span>${sourceResponse.error?'':`<button class="ghost mini" data-result-match="${esc(m.match_id)}" ${canRecordSourceResult(m)?'':'disabled'}>${m.home_score!=null?'Uitslag aanpassen':'Uitslag invoeren'}</button>`}`:`<details class="match-action-menu"><summary>Acties</summary><div class="stack">
           <button class="btn secondary" data-edit-match="${esc(m.match_id)}"
             ${lockedForEdit ? 'disabled title="Wedstrijd niet wijzigbaar via deze procedure"' : 'title="Ronde en starttijd bewerken"'}>Bewerken</button>
           <button class="btn secondary" data-approve-match="${esc(m.match_id)}"
