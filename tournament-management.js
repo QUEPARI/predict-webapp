@@ -1,6 +1,6 @@
 import {lockControls} from './admin-operations.js?v=ops1';
 import {sourceDraftPanel,bindSourceDraft} from './source-draft-management.js?v=source-drafts-20261028';
-import {mountRoundPoints} from './round-points.js?v=first-to-20261127';
+import {mountRoundPoints} from './round-points.js?v=variants1';
 import {renderArchivedTournament} from './tournament-archive.js?v=archive-20261022';
 import {loadSourceResults} from './source-results.js?v=score-entry';
 import {loadScoreSource} from './score-source.js?v=ops1';
