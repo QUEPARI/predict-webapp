@@ -529,3 +529,9 @@ body[data-seasonal-theme="christmas"] .tournament-tile::after{
 .compact-match.is-api-live .match-heading{margin-inline:44px}
 .compact-match.is-api-live .match-final-score{position:relative;width:max-content;justify-self:center;color:var(--live-ink)}
 .compact-match .live-legs{position:absolute;left:100%;bottom:.24em;margin-left:.35em;font-size:50%;line-height:1;white-space:nowrap}
+
+.compact-match.is-api-live .match-final-score[data-live-tone="neutral"]{color:var(--txt)}
+.compact-match.is-api-live .match-final-score[data-live-tone="ahead"]{color:#14723b}
+.compact-match.is-api-live .match-final-score[data-live-tone="level"]{color:#866300}
+:is(.dark,[data-theme="dark"]) .compact-match.is-api-live .match-final-score[data-live-tone="ahead"]{color:#69d993}
+:is(.dark,[data-theme="dark"]) .compact-match.is-api-live .match-final-score[data-live-tone="level"]{color:#ffcf35}

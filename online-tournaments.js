@@ -166,10 +166,17 @@ export async function loadTournamentDetail(host,ctx,page=0,notice='',view={tab:'
     if(!days.includes(view.day))view.day=defaultDay();
     const live=m=>m.data_source==='betsapi'&&m.status==='live'&&!!m.api_seen;
     const visiblePredictions=()=>predictionMatches.filter(m=>localDay(m.scheduled_start)===view.day).sort((a,b)=>view.day===localDay(new Date())?Number(live(b))-Number(live(a)):0);
+function liveTone(m,p){
+  if(![m.api_live_home,m.api_live_away,p?.home_score,p?.away_score].every(Number.isInteger)||p.home_score===p.away_score)return 'neutral';
+  let lead=Math.sign(m.api_live_home-m.api_live_away);
+  if(!lead){const legs=/^(\d+)\s*[-–]\s*(\d+)$/.exec(m.api_live_legs||'');if(legs)lead=Math.sign(Number(legs[1])-Number(legs[2]));}
+  return !lead?'level':lead===Math.sign(p.home_score-p.away_score)?'ahead':'behind';
+}
     const displayLive=(card,m)=>{card.style.order=live(m)&&localDay(m.scheduled_start)===localDay(new Date())?'-1':'0';
       const running=live(m),badge=card.querySelector('[data-live-score]'),score=card.querySelector('.match-final-score');
       badge.hidden=!running;card.classList.toggle('is-api-live',running);
-      if(!running){score.setAttribute('aria-label','Uitslag');return;}
+      if(!running){delete score.dataset.liveTone;score.setAttribute('aria-label','Uitslag');return;}
+      score.dataset.liveTone=liveTone(m,myPredictions.get(m.id));
       const sets=m.api_live_home==null?'…':m.api_live_home+' - '+m.api_live_away;
       score.replaceChildren(document.createTextNode(sets));
       if(m.api_live_legs){const legs=document.createElement('small');legs.className='live-legs';legs.textContent='('+m.api_live_legs+')';score.append(legs);}
